@@ -1,0 +1,245 @@
+<section class="dev-view">
+  <div class="filters-bar">
+    <div class="filter-field filter-resource">
+      <label for="dev-resource">Ressource</label>
+      <select
+        id="dev-resource"
+        [value]="activeResource()"
+        (change)="onResourceChange($event)"
+      >
+        @for (r of workspace().availableResources; track r) {
+          <option [value]="r">{{ r }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="dev-mois">Période (KPIs &amp; Top contributions)</label>
+      <select
+        id="dev-mois"
+        [value]="moisFilter() === null ? 'ALL' : moisFilter()"
+        (change)="onMoisChange($event)"
+      >
+        <option value="ALL">Année complète</option>
+        @for (m of workspace().availableMonths; track m) {
+          <option [value]="m">{{ m }} — {{ monthFullLabels[m] }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- 4 cartes KPI personnelles -->
+  <div class="kpi-grid">
+    <article class="kpi-card">
+      <span class="kpi-label">Temps total saisi</span>
+      <strong class="kpi-value">{{ formatDaysFixed(workspace().kpis.totalDays) }} j</strong>
+      <span class="kpi-sub">
+        Dont {{ formatDaysFixed(workspace().kpis.productiveDays) }} j hors absences
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-label">Part Build (Lots + Évolutions)</span>
+      <strong class="kpi-value">{{ workspace().kpis.buildSharePct }} %</strong>
+      <span class="kpi-sub">
+        {{ formatDaysFixed(workspace().kpis.buildDays) }} j de Build sur la période
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-label">Dispersion</span>
+      <strong class="kpi-value">{{ workspace().kpis.distinctActivitiesCount }} activité(s)</strong>
+      <span class="kpi-sub">
+        {{ workspace().kpis.distinctTasksCount }} tâche(s) distincte(s) touchée(s)
+      </span>
+    </article>
+
+    <article
+      class="kpi-card"
+      [class.kpi-card-alert]="workspace().kpis.daysToRegularize > 0"
+    >
+      <span class="kpi-label">Jours à régulariser</span>
+      <strong class="kpi-value">{{ workspace().kpis.daysToRegularize }} jour(s)</strong>
+      <span class="kpi-sub">
+        {{ formatDays(workspace().kpis.unconsolidatedDays) || '0' }} j non consolidés ·
+        {{ workspace().kpis.incompleteDaysCount }} j &lt; 1j
+      </span>
+    </article>
+  </div>
+
+  <!-- Calendrier Heatmap + Détail du jour -->
+  <div class="calendar-layout">
+    <article class="panel-card">
+      <div class="panel-header">
+        <div class="calendar-nav">
+          <button
+            type="button"
+            class="btn btn-sm"
+            (click)="prevCalendarMonth()"
+            aria-label="Mois précédent"
+          >
+            &lsaquo;
+          </button>
+          <h2>{{ monthFullLabels[calendarMonth()] }} {{ calendarYear() }}</h2>
+          <button
+            type="button"
+            class="btn btn-sm"
+            (click)="nextCalendarMonth()"
+            aria-label="Mois suivant"
+          >
+            &rsaquo;
+          </button>
+        </div>
+
+        <div class="calendar-legend">
+          <span class="legend-item"><i class="dot dot-ok"></i> 1j consolidé</span>
+          <span class="legend-item"><i class="dot dot-absence"></i> Absence / Férié</span>
+          <span class="legend-item"><i class="dot dot-incomplete"></i> Incomplet (&lt; 1j)</span>
+          <span class="legend-item"><i class="dot dot-unconsolidated"></i> Non consolidé</span>
+        </div>
+      </div>
+
+      <div class="calendar-body">
+        <div class="calendar-weekdays">
+          @for (dayName of weekDays; track dayName) {
+            <div class="weekday-label">{{ dayName }}</div>
+          }
+        </div>
+
+        <div class="calendar-grid">
+          @for (cell of workspace().calendarDays; track cell.tri) {
+            <button
+              type="button"
+              class="day-cell"
+              [class]="'day-cell state-' + cell.state"
+              [class.day-outside]="!cell.inCurrentMonth"
+              [class.day-weekend]="cell.isWeekend"
+              [class.day-selected]="selectedDayCell()?.tri === cell.tri"
+              [disabled]="!cell.inCurrentMonth"
+              (click)="selectDay(cell)"
+            >
+              <span class="day-number">{{ cell.dayOfMonth }}</span>
+              @if (cell.inCurrentMonth && cell.totalDays > 0) {
+                <span class="day-total">{{ formatDays(cell.totalDays) }} j</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+    </article>
+
+    <article class="panel-card day-detail-card">
+      <div class="panel-header">
+        <h2>
+          @if (selectedDayCell(); as day) {
+            Détail du {{ day.dateIso }} ({{ formatDays(day.totalDays) || '0' }} j)
+          } @else {
+            Détail journalier
+          }
+        </h2>
+      </div>
+      <div class="day-detail-body">
+        @if (selectedDayCell(); as day) {
+          @if (day.tasks.length === 0) {
+            <p class="empty-detail">Aucune saisie enregistrée sur cette journée.</p>
+          } @else {
+            <ul class="task-list">
+              @for (task of day.tasks; track task.tache + task.statutFeuilleTemps + $index) {
+                <li class="task-item">
+                  <div class="task-top">
+                    <strong class="task-title">{{ task.tache }}</strong>
+                    <span class="task-days">{{ formatDays(task.tempsSaisi) }} j</span>
+                  </div>
+                  <div class="task-meta">
+                    <span>{{ task.activiteRacine }}</span>
+                    <span [class]="badgeClassFor(task.typeParentDirect)">
+                      {{ task.typeParentDirect }}
+                    </span>
+                    <span
+                      class="status-pill"
+                      [class.status-warn]="
+                        task.statutFeuilleTemps !== 'Submitted' &&
+                        task.statutFeuilleTemps !== 'Re-Submitted'
+                      "
+                    >
+                      {{ task.statutFeuilleTemps }}
+                    </span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p class="empty-detail">Sélectionnez un jour du calendrier pour consulter le détail.</p>
+        }
+      </div>
+    </article>
+  </div>
+
+  <!-- Graphique évolution mensuelle + Top contributions -->
+  <div class="bottom-grid">
+    <article class="panel-card">
+      <div class="panel-header">
+        <h2>Mon évolution mensuelle par type d'activité</h2>
+      </div>
+      <div class="panel-body">
+        <app-chart-canvas
+          [config]="monthlyMixChart()"
+          [height]="290"
+          ariaLabel="Évolution mensuelle personnelle par type d'activité"
+        />
+      </div>
+    </article>
+
+    <article class="panel-card">
+      <div class="panel-header">
+        <h2>Mes Top contributions (hors absences)</h2>
+      </div>
+      @if (workspace().topContributions.length === 0) {
+        <div class="empty-state">Aucune contribution sur cette période.</div>
+      } @else {
+        <div class="table-scroll contrib-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Activité / Tâche</th>
+                <th>Type</th>
+                <th class="num">Jours</th>
+                <th class="num">Part</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (
+                item of workspace().topContributions;
+                track item.activiteRacine + item.tache + item.typeParentDirect
+              ) {
+                <tr>
+                  <td class="contrib-cell">
+                    <div class="contrib-task" [title]="item.tache">{{ item.tache }}</div>
+                    <div class="contrib-activity" [title]="item.activiteRacine">
+                      {{ item.activiteRacine }}
+                    </div>
+                  </td>
+                  <td>
+                    <span [class]="badgeClassFor(item.typeParentDirect)">
+                      {{ item.typeParentDirect }}
+                    </span>
+                  </td>
+                  <td class="num total-col">{{ formatDaysFixed(item.days) }}</td>
+                  <td class="num">
+                    <div class="share-bar-wrap">
+                      <span>{{ item.sharePct }} %</span>
+                      <div class="share-track">
+                        <div class="share-fill" [style.width.%]="item.sharePct"></div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </article>
+  </div>
+</section>

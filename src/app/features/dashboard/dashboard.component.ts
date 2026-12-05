@@ -1,0 +1,216 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { ChartConfiguration } from 'chart.js';
+import { buildDashboardAnalytics } from '../../core/aggregators';
+import { TopConsumersDimension } from '../../core/models';
+import { TimesheetStore } from '../../core/state/timesheet.store';
+import {
+  MONTH_FULL_LABELS,
+  MONTH_SHORT_LABELS,
+  formatDays,
+  formatDaysFixed,
+  formatEtp,
+} from '../../core/utils/format.utils';
+import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+
+function truncateLabel(text: string, maxLen = 36): string {
+  return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
+}
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  imports: [ChartCanvasComponent],
+  templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.css',
+})
+export class DashboardComponent {
+  private readonly store = inject(TimesheetStore);
+
+  protected readonly moisFilter = signal<number | null>(null);
+  protected readonly siteFilter = signal<string>('ALL');
+  protected readonly typeFilter = signal<string>('ALL');
+  protected readonly statutMode = signal<'ALL' | 'CONSOLIDATED'>('ALL');
+  protected readonly topDimension = signal<TopConsumersDimension>('activiteRacine');
+
+  protected readonly monthFullLabels = MONTH_FULL_LABELS;
+  protected readonly formatDays = formatDays;
+  protected readonly formatDaysFixed = formatDaysFixed;
+  protected readonly formatEtp = formatEtp;
+
+  protected readonly analytics = computed(() =>
+    buildDashboardAnalytics(this.store.entries(), {
+      mois: this.moisFilter(),
+      site: this.siteFilter(),
+      typeRessource: this.typeFilter(),
+      statutMode: this.statutMode(),
+      topDimension: this.topDimension(),
+    })
+  );
+
+  protected readonly monthlyActivityChart = computed<ChartConfiguration>(() => {
+    const s = this.analytics().monthlyByCategory;
+    return {
+      type: 'bar',
+      data: {
+        labels: s.months.map((m) => MONTH_SHORT_LABELS[m]),
+        datasets: [
+          { label: 'Lot', data: s.lot, backgroundColor: '#0284c7' },
+          { label: 'Évolution', data: s.evolution, backgroundColor: '#7c3aed' },
+          { label: 'Maintenance', data: s.maintenance, backgroundColor: '#d97706' },
+          { label: 'Récurrent', data: s.recurrente, backgroundColor: '#64748b' },
+          {
+            label: 'Non productif',
+            data: s.nonProductive,
+            backgroundColor: '#e2e8f0',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom' },
+          tooltip: { mode: 'index', intersect: false },
+        },
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, title: { display: true, text: 'Jours' } },
+        },
+      },
+    };
+  });
+
+  protected readonly activityMixChart = computed<ChartConfiguration>(() => {
+    const m = this.analytics().activityMix;
+    return {
+      type: 'doughnut',
+      data: {
+        labels: [
+          'Lot (Build)',
+          'Évolution (Build)',
+          'Maintenance (Run)',
+          'Récurrent',
+          'Non productif',
+        ],
+        datasets: [
+          {
+            data: [
+              m.lot,
+              m.evolution,
+              m.maintenance,
+              m.recurrente,
+              m.nonProductive,
+            ],
+            backgroundColor: [
+              '#0284c7',
+              '#7c3aed',
+              '#d97706',
+              '#64748b',
+              '#cbd5e1',
+            ],
+            borderWidth: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right' },
+        },
+      },
+    };
+  });
+
+  protected readonly topConsumersChart = computed<ChartConfiguration>(() => {
+    const items = this.analytics().topConsumers;
+    return {
+      type: 'bar',
+      data: {
+        labels: items.map((i) => truncateLabel(i.label, 34)),
+        datasets: [
+          {
+            label: 'Jours saisis',
+            data: items.map((i) => i.days),
+            backgroundColor: '#1d4ed8',
+            borderRadius: 4,
+          },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (ctx) => {
+                const idx = ctx[0]?.dataIndex ?? 0;
+                return items[idx]?.label ?? '';
+              },
+              label: (ctx) => {
+                const idx = ctx.dataIndex;
+                const item = items[idx];
+                return item
+                  ? `${formatDaysFixed(item.days)} j (${item.sharePct} %)`
+                  : '';
+              },
+            },
+          },
+        },
+        scales: {
+          x: { title: { display: true, text: 'Jours' } },
+        },
+      },
+    };
+  });
+
+  protected readonly internalExternalChart = computed<ChartConfiguration>(() => {
+    const s = this.analytics().monthlyInternalExternal;
+    return {
+      type: 'bar',
+      data: {
+        labels: s.months.map((m) => MONTH_SHORT_LABELS[m]),
+        datasets: [
+          { label: 'Interne', data: s.interne, backgroundColor: '#0f766e' },
+          { label: 'Externe (ESN)', data: s.externe, backgroundColor: '#2563eb' },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom' },
+          tooltip: { mode: 'index', intersect: false },
+        },
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, title: { display: true, text: 'Jours' } },
+        },
+      },
+    };
+  });
+
+  protected onMoisChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.moisFilter.set(val === 'ALL' ? null : Number(val));
+  }
+
+  protected onSiteChange(event: Event): void {
+    this.siteFilter.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected onTypeChange(event: Event): void {
+    this.typeFilter.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected onStatutModeChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    this.statutMode.set(val === 'CONSOLIDATED' ? 'CONSOLIDATED' : 'ALL');
+  }
+
+  protected setTopDimension(dim: TopConsumersDimension): void {
+    this.topDimension.set(dim);
+  }
+}

@@ -1,0 +1,212 @@
+<section class="dashboard-view">
+  <div class="filters-bar">
+    <div class="filter-field">
+      <label for="dash-mois">Période</label>
+      <select
+        id="dash-mois"
+        [value]="moisFilter() === null ? 'ALL' : moisFilter()"
+        (change)="onMoisChange($event)"
+      >
+        <option value="ALL">Année complète</option>
+        @for (m of analytics().availableMonths; track m) {
+          <option [value]="m">{{ m }} — {{ monthFullLabels[m] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="dash-site">Site</label>
+      <select id="dash-site" [value]="siteFilter()" (change)="onSiteChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (s of analytics().availableSites; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="dash-type">Type de ressource</label>
+      <select id="dash-type" [value]="typeFilter()" (change)="onTypeChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (t of analytics().availableResourceTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="dash-statut">Statuts feuilles de temps</label>
+      <select id="dash-statut" [value]="statutMode()" (change)="onStatutModeChange($event)">
+        <option value="ALL">Tous les statuts</option>
+        <option value="CONSOLIDATED">Consolidés uniquement (Submitted + Re-Submitted)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 4 cartes KPI -->
+  <div class="kpi-grid">
+    <article class="kpi-card">
+      <span class="kpi-label">Jours productifs &amp; récurrents</span>
+      <strong class="kpi-value">
+        {{ formatDaysFixed(analytics().kpis.totalProductiveAndRecurrentDays) }} j
+      </strong>
+      <span class="kpi-sub">
+        Total brut (avec absences) : {{ formatDaysFixed(analytics().kpis.totalAllDays) }} j
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-label">Part Build (Lots + Évolutions)</span>
+      <strong class="kpi-value">{{ analytics().kpis.buildSharePct }} %</strong>
+      <span class="kpi-sub">
+        Build {{ formatDaysFixed(analytics().kpis.buildDays) }} j · Run/Récurrent
+        {{ analytics().kpis.runAndRecurrentSharePct }} %
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-label">Part Externe (ESN)</span>
+      <strong class="kpi-value">{{ analytics().kpis.externalSharePct }} %</strong>
+      <span class="kpi-sub">
+        {{ formatDaysFixed(analytics().kpis.externalDays) }} j productifs ·
+        {{ formatEtp(analytics().kpis.externalEtp) }} ETP (base 206 j)
+      </span>
+    </article>
+
+    <article
+      class="kpi-card"
+      [class.kpi-card-alert]="analytics().kpis.totalAnomalyAlerts > 0"
+    >
+      <span class="kpi-label">Conformité &amp; Anomalies</span>
+      <strong class="kpi-value">{{ analytics().kpis.totalAnomalyAlerts }} ressource(s)</strong>
+      <span class="kpi-sub">
+        {{ formatDays(analytics().kpis.unconsolidatedDays) || '0' }} j non consolidés ·
+        {{ analytics().kpis.incompleteDaysCount }} j &lt; 1j
+      </span>
+    </article>
+  </div>
+
+  <!-- 4 graphiques Chart.js -->
+  <div class="charts-grid">
+    <article class="chart-card">
+      <div class="chart-card-header">
+        <h2>Évolution mensuelle par type d'activité</h2>
+      </div>
+      <div class="chart-card-body">
+        <app-chart-canvas
+          [config]="monthlyActivityChart()"
+          [height]="290"
+          ariaLabel="Évolution mensuelle empilée par type d'activité"
+        />
+      </div>
+    </article>
+
+    <article class="chart-card">
+      <div class="chart-card-header">
+        <h2>Mix d'activité global</h2>
+      </div>
+      <div class="chart-card-body">
+        <app-chart-canvas
+          [config]="activityMixChart()"
+          [height]="290"
+          ariaLabel="Répartition globale par type d'activité"
+        />
+      </div>
+    </article>
+
+    <article class="chart-card">
+      <div class="chart-card-header">
+        <h2>Top 10 consommateurs (hors absences)</h2>
+        <div class="segmented-control" role="group" aria-label="Dimension du Top 10">
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="topDimension() === 'activiteRacine'"
+            (click)="setTopDimension('activiteRacine')"
+          >
+            Activité racine
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="topDimension() === 'chantier'"
+            (click)="setTopDimension('chantier')"
+          >
+            Chantier
+          </button>
+        </div>
+      </div>
+      <div class="chart-card-body">
+        @if (analytics().topConsumers.length === 0) {
+          <div class="empty-state">Aucune donnée sur ce périmètre.</div>
+        } @else {
+          <app-chart-canvas
+            [config]="topConsumersChart()"
+            [height]="300"
+            ariaLabel="Top 10 des activités ou chantiers les plus consommateurs"
+          />
+        }
+      </div>
+    </article>
+
+    <article class="chart-card">
+      <div class="chart-card-header">
+        <h2>Répartition mensuelle Interne vs Externe</h2>
+      </div>
+      <div class="chart-card-body">
+        <app-chart-canvas
+          [config]="internalExternalChart()"
+          [height]="300"
+          ariaLabel="Répartition mensuelle des jours saisis Interne versus Externe"
+        />
+      </div>
+    </article>
+  </div>
+
+  <!-- Radar Conformité & Anomalies -->
+  <article class="table-card">
+    <div class="radar-header">
+      <h2>Radar Conformité &amp; Anomalies</h2>
+      <span class="radar-meta">
+        Temps en statut <code>Booked</code>/<code>Changed</code> ou journées &lt; 1j / &gt; 1j
+      </span>
+    </div>
+
+    @if (analytics().anomalies.length === 0) {
+      <div class="radar-ok">Aucune anomalie de saisie détectée sur ce périmètre.</div>
+    } @else {
+      <div class="table-scroll radar-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ressource</th>
+              <th>Type</th>
+              <th>Site</th>
+              <th class="num">Jours non consolidés (Booked / Changed)</th>
+              <th class="num">Journées incomplètes (&lt; 1 j)</th>
+              <th class="num">Journées en sur-saisie (&gt; 1 j)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of analytics().anomalies; track row.ressource) {
+              <tr>
+                <td><strong>{{ row.ressource }}</strong></td>
+                <td>{{ row.typeRessource }}</td>
+                <td>{{ row.siteRessource }}</td>
+                <td class="num" [class.val-warn]="row.unconsolidatedDays > 0">
+                  {{ row.unconsolidatedDays > 0 ? formatDays(row.unconsolidatedDays) + ' j' : '—' }}
+                </td>
+                <td class="num" [class.val-warn]="row.incompleteDaysCount > 0">
+                  {{ row.incompleteDaysCount > 0 ? row.incompleteDaysCount : '—' }}
+                </td>
+                <td class="num" [class.val-warn]="row.overbookedDaysCount > 0">
+                  {{ row.overbookedDaysCount > 0 ? row.overbookedDaysCount : '—' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </article>
+</section>

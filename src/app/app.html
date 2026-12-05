@@ -33,7 +33,14 @@
       </div>
     </header>
 
-    <nav class="tabs-bar" aria-label="Vues de synthèse">
+    <nav class="tabs-bar" aria-label="Navigation principale">
+      <a routerLink="/dashboard" routerLinkActive="tab-active" class="tab-link">
+        Dashboard Pilotage
+      </a>
+      <a routerLink="/mon-espace" routerLinkActive="tab-active" class="tab-link">
+        Mon Espace
+      </a>
+      <span class="tabs-divider" aria-hidden="true"></span>
       <a
         routerLink="/synthese-feuille-temps"
         routerLinkActive="tab-active"

@@ -1,3 +1,8 @@
+/**
+ * Agrégateur CDG (Contrôle De Gestion) — Suivi ESN.
+ * Agrège les temps saisis par département (`dpt`), unité (`unite`) et mois,
+ * en jours ouvrés et en équivalent temps plein (ETP).
+ */
 import {
   CdgEsnFilters,
   CdgEsnResult,
@@ -6,9 +11,17 @@ import {
   roundDays,
 } from '../models';
 
+/** Diviseur ETP par défaut (nombre de jours ouvrés annuels). */
 export const DEFAULT_ETP_DIVISOR = 206;
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
+/**
+ * Construit le tableau de suivi ESN pour le Contrôle De Gestion (CDG).
+ *
+ * @param entries Liste des saisies de temps à agréger.
+ * @param filters Filtres CDG appliqués (type de ressource, ressource, activité racine, diviseur ETP, etc.).
+ * @returns Les lignes agrégées par département/unité, les totaux mensuels/annuels (jours et ETP) et les valeurs de filtres disponibles.
+ */
 export function buildCdgSuiviEsn(
   entries: readonly TimesheetEntry[],
   filters: CdgEsnFilters

@@ -1,30 +1,54 @@
 import { Routes } from '@angular/router';
-import { CdgSuiviEsnComponent } from './features/cdg-suivi-esn/cdg-suivi-esn.component';
-import { SyntheseFeuilleTempsComponent } from './features/synthese-feuille-temps/synthese-feuille-temps.component';
-import { SyntheseRessourceComponent } from './features/synthese-ressource/synthese-ressource.component';
-import { SyntheseSiteComponent } from './features/synthese-site/synthese-site.component';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'synthese-feuille-temps' },
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  {
+    path: 'dashboard',
+    loadComponent: () =>
+      import('./features/dashboard/dashboard.component').then(
+        (m) => m.DashboardComponent
+      ),
+    title: 'Dashboard Pilotage — Triskell Tools',
+  },
+  {
+    path: 'mon-espace',
+    loadComponent: () =>
+      import('./features/developer-space/developer-space.component').then(
+        (m) => m.DeveloperSpaceComponent
+      ),
+    title: 'Mon Espace — Triskell Tools',
+  },
   {
     path: 'synthese-feuille-temps',
-    component: SyntheseFeuilleTempsComponent,
+    loadComponent: () =>
+      import(
+        './features/synthese-feuille-temps/synthese-feuille-temps.component'
+      ).then((m) => m.SyntheseFeuilleTempsComponent),
     title: 'Synthèse Feuille de Temps — Triskell Tools',
   },
   {
     path: 'cdg-suivi-esn',
-    component: CdgSuiviEsnComponent,
+    loadComponent: () =>
+      import('./features/cdg-suivi-esn/cdg-suivi-esn.component').then(
+        (m) => m.CdgSuiviEsnComponent
+      ),
     title: 'CDG Suivi ESN — Triskell Tools',
   },
   {
     path: 'synthese-ressource',
-    component: SyntheseRessourceComponent,
+    loadComponent: () =>
+      import('./features/synthese-ressource/synthese-ressource.component').then(
+        (m) => m.SyntheseRessourceComponent
+      ),
     title: 'Synthèse Ressource — Triskell Tools',
   },
   {
     path: 'synthese-site',
-    component: SyntheseSiteComponent,
+    loadComponent: () =>
+      import('./features/synthese-site/synthese-site.component').then(
+        (m) => m.SyntheseSiteComponent
+      ),
     title: 'Synthèse Site — Triskell Tools',
   },
-  { path: '**', redirectTo: 'synthese-feuille-temps' },
+  { path: '**', redirectTo: 'dashboard' },
 ];
