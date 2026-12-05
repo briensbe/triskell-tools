@@ -1,16 +1,17 @@
 <section class="dev-view">
-  <div class="filters-bar">
+  <search class="filters-bar" aria-label="Filtres de mon espace">
     <div class="filter-field filter-resource">
       <label for="dev-resource">Ressource</label>
-      <select
-        id="dev-resource"
+      <app-searchable-select
+        inputId="dev-resource"
+        [options]="workspace().availableResources"
         [value]="activeResource()"
-        (change)="onResourceChange($event)"
-      >
-        @for (r of workspace().availableResources; track r) {
-          <option [value]="r">{{ r }}</option>
-        }
-      </select>
+        placeholder="Rechercher une ressource…"
+        emptyMessage="Aucune ressource trouvée"
+        clearLabel="Effacer la recherche de ressource"
+        toggleLabel="Afficher la liste des ressources"
+        (valueChange)="onResourceChange($event)"
+      />
     </div>
 
     <div class="filter-field">
@@ -26,7 +27,7 @@
         }
       </select>
     </div>
-  </div>
+  </search>
 
   <!-- 4 cartes KPI personnelles -->
   <div class="kpi-grid">

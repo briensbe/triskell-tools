@@ -10,6 +10,7 @@ import {
   formatDaysFixed,
 } from '../../core/utils/format.utils';
 import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+import { SearchableSelectComponent } from '../../shared/searchable-select/searchable-select.component';
 
 const STORAGE_KEY = 'triskell-tools:selected-resource';
 
@@ -32,7 +33,7 @@ function writeStoredResource(value: string): void {
 @Component({
   selector: 'app-developer-space',
   standalone: true,
-  imports: [ChartCanvasComponent],
+  imports: [ChartCanvasComponent, SearchableSelectComponent],
   templateUrl: './developer-space.component.html',
   styleUrl: './developer-space.component.css',
 })
@@ -131,8 +132,7 @@ export class DeveloperSpaceComponent {
     };
   });
 
-  protected onResourceChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  protected onResourceChange(value: string): void {
     this.selectedResource.set(value);
     this.selectedDayTri.set(null);
     writeStoredResource(value);

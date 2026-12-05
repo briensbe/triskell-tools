@@ -1,0 +1,138 @@
+<div class="combobox" (focusout)="onFocusOut($event)">
+  <div class="combobox-control" [class.is-open]="isOpen()">
+    <svg
+      class="combobox-search-icon"
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.75" />
+      <path
+        d="M13.5 13.5L17 17"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+      />
+    </svg>
+
+    <input
+      #searchInput
+      type="text"
+      class="combobox-input"
+      role="combobox"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="done"
+      aria-autocomplete="list"
+      [id]="inputId()"
+      [placeholder]="placeholder()"
+      [value]="displayValue()"
+      [attr.aria-expanded]="isOpen()"
+      [attr.aria-controls]="listboxId()"
+      [attr.aria-activedescendant]="activeOptionId()"
+      (focus)="onInputFocus(searchInput)"
+      (click)="onInputClick(searchInput)"
+      (input)="onInput($event)"
+      (keydown)="onKeyDown($event)"
+    />
+
+    @if (showClearButton()) {
+      <button
+        type="button"
+        class="combobox-icon-btn combobox-clear-btn"
+        [attr.aria-label]="clearLabel()"
+        tabindex="-1"
+        (mousedown)="clearSearch($event, searchInput)"
+      >
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+    }
+
+    <button
+      type="button"
+      class="combobox-icon-btn combobox-toggle-btn"
+      [attr.aria-label]="toggleLabel()"
+      [attr.aria-expanded]="isOpen()"
+      tabindex="-1"
+      (mousedown)="toggleDropdown($event, searchInput)"
+    >
+      <svg
+        class="combobox-chevron"
+        [class.is-rotated]="isOpen()"
+        viewBox="0 0 16 16"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M4.25 6.25L8 10L11.75 6.25"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </div>
+
+  @if (isOpen()) {
+    <div class="combobox-dropdown">
+      @if (isFiltering()) {
+        <div class="combobox-status" role="status" aria-live="polite">
+          {{ filteredOptions().length }} résultat(s) sur {{ options().length }}
+        </div>
+      }
+
+      @if (filteredOptions().length === 0) {
+        <div class="combobox-empty" role="status" aria-live="polite">
+          {{ emptyMessage() }}
+        </div>
+      } @else {
+        <ul
+          class="combobox-listbox"
+          role="listbox"
+          [id]="listboxId()"
+        >
+          @for (opt of filteredOptions(); track opt; let i = $index) {
+            <li
+              class="combobox-option"
+              role="option"
+              [id]="optionId(i)"
+              [attr.aria-selected]="opt === value()"
+              [class.is-selected]="opt === value()"
+              [class.is-highlighted]="i === highlightedIndex()"
+              (mousedown)="onOptionMouseDown($event, opt)"
+              (mouseenter)="onOptionHover(i)"
+            >
+              <span class="combobox-option-label">{{ opt }}</span>
+              @if (opt === value()) {
+                <svg
+                  class="combobox-check-icon"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.5 8.25L6.5 11.25L12.5 5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>
