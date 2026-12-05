@@ -63,6 +63,10 @@
   color: var(--color-text-muted);
 }
 
+.code-parent-cell {
+  --ellipsis-max-width: 140px;
+}
+
 .label-cell {
   max-width: 280px;
   overflow: hidden;

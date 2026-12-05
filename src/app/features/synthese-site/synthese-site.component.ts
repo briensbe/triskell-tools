@@ -2,10 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { buildSyntheseSite } from '../../core/aggregators';
 import { TimesheetStore } from '../../core/state/timesheet.store';
 import { MONTH_SHORT_LABELS, formatDays } from '../../core/utils/format.utils';
+import { ExpandableEllipsisComponent } from '../../shared/expandable-ellipsis/expandable-ellipsis.component';
 
 @Component({
   selector: 'app-synthese-site',
   standalone: true,
+  imports: [ExpandableEllipsisComponent],
   templateUrl: './synthese-site.component.html',
   styleUrl: './synthese-site.component.css',
 })

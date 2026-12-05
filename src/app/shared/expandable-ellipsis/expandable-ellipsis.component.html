@@ -1,0 +1,14 @@
+@if (isInteractive()) {
+  <button
+    type="button"
+    class="ellipsis-trigger"
+    [class.is-expanded]="isExpanded()"
+    [attr.aria-expanded]="isExpanded()"
+    [title]="isExpanded() ? 'Cliquer pour replier' : text()"
+    (click)="toggle()"
+  >
+    <span #textEl class="ellipsis-text" [class.is-expanded]="isExpanded()">{{ text() }}</span>
+  </button>
+} @else {
+  <span #textEl class="ellipsis-text">{{ text() }}</span>
+}

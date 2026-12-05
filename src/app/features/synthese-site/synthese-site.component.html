@@ -68,7 +68,9 @@
                 <td>{{ row.unite }}</td>
                 <td class="code-cell">{{ row.codeActiviteRacine }}</td>
                 <td class="label-cell" [title]="row.activiteRacine">{{ row.activiteRacine }}</td>
-                <td class="code-cell">{{ row.codeParentDirect }}</td>
+                <td class="code-cell code-parent-cell">
+                  <app-expandable-ellipsis [text]="row.codeParentDirect" />
+                </td>
                 <td class="label-cell" [title]="row.libelleParentDirect">
                   {{ row.libelleParentDirect }}
                 </td>

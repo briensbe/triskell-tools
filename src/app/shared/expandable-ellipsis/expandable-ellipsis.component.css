@@ -1,0 +1,49 @@
+:host {
+  display: block;
+  max-width: var(--ellipsis-max-width, 140px);
+}
+
+.ellipsis-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ellipsis-trigger {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.ellipsis-trigger .ellipsis-text {
+  text-decoration: underline dotted var(--color-border-strong);
+  text-underline-offset: 2px;
+}
+
+.ellipsis-trigger:hover .ellipsis-text {
+  color: var(--color-primary);
+  text-decoration-color: var(--color-primary);
+}
+
+.ellipsis-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.ellipsis-text.is-expanded {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
