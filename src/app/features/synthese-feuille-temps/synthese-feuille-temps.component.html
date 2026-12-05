@@ -1,0 +1,119 @@
+<section class="view-section">
+  <div class="alert-banner alert-warning">
+    <strong>Rappel Triskell :</strong> seuls les statuts <code>Submitted</code> et
+    <code>Re-Submitted</code> sont consolidés sur les niveaux parents.
+  </div>
+
+  <div class="filters-bar">
+    <div class="filter-field">
+      <label for="sft-statut">Statut feuille de temps</label>
+      <select id="sft-statut" [value]="statutFilter()" (change)="onStatutChange($event)">
+        <option value="ALL">(Tous)</option>
+        <option value="CONSOLIDATED">Consolidés (Submitted + Re-Submitted)</option>
+        @for (st of result().availableStatuses; track st) {
+          <option [value]="st">{{ st }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="sft-mois">Mois</label>
+      <select
+        id="sft-mois"
+        [value]="moisFilter() === null ? 'ALL' : moisFilter()"
+        (change)="onMoisChange($event)"
+      >
+        <option value="ALL">Toute l'année ({{ result().dateColumns.length }} j)</option>
+        @for (m of result().availableMonths; track m) {
+          <option [value]="m">{{ m }} — {{ monthFullLabels[m] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field filter-search">
+      <label for="sft-search">Recherche</label>
+      <input
+        id="sft-search"
+        type="search"
+        placeholder="Activité, parent, ressource, tâche…"
+        [value]="searchFilter()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="tree-actions">
+      <button type="button" class="btn" (click)="expandAll()">Tout déplier</button>
+      <button type="button" class="btn" (click)="collapseAll()">Tout replier</button>
+    </div>
+  </div>
+
+  <div class="table-card">
+    @if (visibleRows().length === 0) {
+      <div class="empty-state">Aucune donnée ne correspond aux filtres sélectionnés.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="sticky-col-label">
+                Unité &rsaquo; Activité racine &rsaquo; Parent &rsaquo; Contribution &rsaquo;
+                Ressource &rsaquo; Tâche
+              </th>
+              <th class="sticky-col-total num">Total général</th>
+              @for (col of result().dateColumns; track col.tri) {
+                <th class="num date-col">{{ col.label }}</th>
+              }
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (row of visibleRows(); track row.node.id) {
+              <tr [class]="'depth-' + row.node.depth">
+                <td
+                  class="sticky-col-label tree-cell"
+                  [style.padding-left.rem]="0.6 + row.node.depth * 1.15"
+                >
+                  @if (row.hasChildren) {
+                    <button
+                      type="button"
+                      class="toggle-btn"
+                      [attr.aria-expanded]="row.isExpanded"
+                      (click)="toggleNode(row.node.id)"
+                    >
+                      {{ row.isExpanded ? '▾' : '▸' }}
+                    </button>
+                  } @else {
+                    <span class="leaf-spacer" aria-hidden="true">•</span>
+                  }
+                  <span class="level-tag">{{ row.levelLabel }}</span>
+                  <span class="node-label" [title]="row.node.label">{{ row.node.label }}</span>
+                  @if (row.node.depth === 1 && row.node.codeActiviteRacine) {
+                    <span class="code-tag">{{ row.node.codeActiviteRacine }}</span>
+                  }
+                </td>
+                <td class="sticky-col-total num total-col">
+                  {{ formatDays(row.node.total) }}
+                </td>
+                @for (col of result().dateColumns; track col.tri) {
+                  <td class="num">
+                    {{ formatDays(row.node.valuesByTri[col.tri]) }}
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+
+          <tfoot>
+            <tr class="total-row">
+              <td class="sticky-col-label">Total général</td>
+              <td class="sticky-col-total num">{{ formatDays(result().grandTotal) }}</td>
+              @for (col of result().dateColumns; track col.tri) {
+                <td class="num">{{ formatDays(result().columnTotals[col.tri]) }}</td>
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </div>
+</section>

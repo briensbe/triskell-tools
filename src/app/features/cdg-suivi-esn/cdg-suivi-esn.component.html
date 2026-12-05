@@ -1,0 +1,144 @@
+<section class="view-section">
+  <div class="filters-bar">
+    <div class="filter-field">
+      <label for="cdg-type">Type de ressource</label>
+      <select id="cdg-type" [value]="typeRessource()" (change)="onTypeChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (t of result().availableResourceTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="cdg-ressource">Ressource</label>
+      <select id="cdg-ressource" [value]="ressource()" (change)="onRessourceChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (r of result().availableResources; track r) {
+          <option [value]="r">{{ r }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field filter-wide">
+      <label for="cdg-activite">Activité racine</label>
+      <select id="cdg-activite" [value]="activiteRacine()" (change)="onActiviteChange($event)">
+        <option value="ALL">(Toutes)</option>
+        @for (act of result().availableRootActivities; track act) {
+          <option [value]="act">{{ act }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field filter-divisor">
+      <label for="cdg-divisor">Base ETP (j/an)</label>
+      <input
+        id="cdg-divisor"
+        type="number"
+        min="1"
+        max="366"
+        [value]="etpDivisor()"
+        (input)="onDivisorChange($event)"
+      />
+    </div>
+
+    <label class="checkbox-field">
+      <input
+        type="checkbox"
+        [checked]="excludeNonProductive()"
+        (change)="onExcludeNonProductiveChange($event)"
+      />
+      <span>Exclure « Activité Non Productive »</span>
+    </label>
+  </div>
+
+  <div class="table-card">
+    <div class="card-header">
+      <h2>Somme de Temps saisi (jour)</h2>
+    </div>
+    @if (result().rows.length === 0) {
+      <div class="empty-state">Aucune donnée pour ces filtres.</div>
+    } @else {
+      <div class="table-scroll cdg-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Dpt</th>
+              <th>Unité</th>
+              @for (m of result().months; track m) {
+                <th class="num">{{ m }} ({{ monthShortLabels[m] }})</th>
+              }
+              <th class="num">Total général</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of result().rows; track row.dpt + row.unite) {
+              <tr>
+                <td>{{ row.dpt }}</td>
+                <td>{{ row.unite }}</td>
+                @for (m of result().months; track m) {
+                  <td class="num">{{ formatDaysFixed(row.months[m]) }}</td>
+                }
+                <td class="num total-col">{{ formatDaysFixed(row.total) }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="2">Total général</td>
+              @for (m of result().months; track m) {
+                <td class="num">{{ formatDaysFixed(result().totalByMonth[m]) }}</td>
+              }
+              <td class="num">{{ formatDaysFixed(result().grandTotal) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </div>
+
+  <div class="table-card">
+    <div class="card-header">
+      <h2>Nb d'ETP ESN (base {{ etpDivisor() }} jours / an)</h2>
+    </div>
+    @if (result().rows.length === 0) {
+      <div class="empty-state">Aucune donnée pour ces filtres.</div>
+    } @else {
+      <div class="table-scroll cdg-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Dpt</th>
+              <th>Unité</th>
+              @for (m of result().months; track m) {
+                <th class="num">{{ m }} ({{ monthShortLabels[m] }})</th>
+              }
+              <th class="num">Total général</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of result().rows; track row.dpt + row.unite) {
+              <tr>
+                <td>{{ row.dpt }}</td>
+                <td>{{ row.unite }}</td>
+                @for (m of result().months; track m) {
+                  <td class="num">{{ formatEtp(row.etpMonths[m]) }}</td>
+                }
+                <td class="num total-col">{{ formatEtp(row.etpTotal) }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="2">Total général</td>
+              @for (m of result().months; track m) {
+                <td class="num">{{ formatEtp(result().etpTotalByMonth[m]) }}</td>
+              }
+              <td class="num">{{ formatEtp(result().etpGrandTotal) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </div>
+</section>

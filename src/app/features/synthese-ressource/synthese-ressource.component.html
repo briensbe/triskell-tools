@@ -1,0 +1,120 @@
+<section class="view-section">
+  <div class="alert-banner alert-warning">
+    <strong>Rappel Triskell :</strong> seuls les statuts <code>Submitted</code> et
+    <code>Re-Submitted</code> sont consolidés sur les niveaux parents.
+  </div>
+
+  <div class="filters-bar">
+    <div class="filter-field filter-search">
+      <label for="sr-search">Recherche ressource</label>
+      <input
+        id="sr-search"
+        type="search"
+        placeholder="Nom de ressource ou unité…"
+        [value]="search()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="filter-field">
+      <label for="sr-type">Type de ressource</label>
+      <select id="sr-type" [value]="typeRessource()" (change)="onTypeChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (t of result().availableResourceTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="sr-site">Site</label>
+      <select id="sr-site" [value]="site()" (change)="onSiteChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (s of result().availableSites; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="result-count">{{ result().rows.length }} ressource(s)</div>
+  </div>
+
+  <div class="table-card">
+    @if (result().rows.length === 0) {
+      <div class="empty-state">Aucune ressource ne correspond aux filtres.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="sticky-unite">Unité</th>
+              <th rowspan="2" class="sticky-ressource">Ressource</th>
+              @for (group of result().monthGroups; track group.mois) {
+                <th [attr.colspan]="group.statuses.length + 1" class="month-group-header">
+                  Mois {{ group.mois }} ({{ monthShortLabels[group.mois] }})
+                </th>
+              }
+              <th rowspan="2" class="num">Total général</th>
+            </tr>
+            <tr class="sub-header-row">
+              @for (group of result().monthGroups; track group.mois) {
+                @for (status of group.statuses; track status) {
+                  <th
+                    class="num status-col"
+                    [class.status-unconsolidated]="isUnconsolidatedStatus(status)"
+                  >
+                    {{ status }}
+                  </th>
+                }
+                <th class="num subtotal-col">Total {{ group.mois }}</th>
+              }
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (row of result().rows; track row.unite + row.ressource) {
+              <tr>
+                <td class="sticky-unite">{{ row.unite }}</td>
+                <td class="sticky-ressource resource-name">
+                  <span>{{ row.ressource }}</span>
+                  <span class="resource-meta">{{ row.typeRessource }} · {{ row.siteRessource }}</span>
+                </td>
+                @for (group of result().monthGroups; track group.mois) {
+                  @for (status of group.statuses; track status) {
+                    <td
+                      class="num"
+                      [class.cell-alert]="
+                        isUnconsolidatedStatus(status) &&
+                        (row.byMonthStatus[group.mois]?.[status] ?? 0) > 0
+                      "
+                    >
+                      {{ formatDays(row.byMonthStatus[group.mois]?.[status]) }}
+                    </td>
+                  }
+                  <td class="num subtotal-col">{{ formatDays(row.monthTotals[group.mois]) }}</td>
+                }
+                <td class="num total-col">{{ formatDays(row.grandTotal) }}</td>
+              </tr>
+            }
+          </tbody>
+
+          <tfoot>
+            <tr class="total-row">
+              <td class="sticky-unite">Total général</td>
+              <td class="sticky-ressource">{{ result().rows.length }} ressources</td>
+              @for (group of result().monthGroups; track group.mois) {
+                @for (status of group.statuses; track status) {
+                  <td class="num">
+                    {{ formatDays(result().totalByMonthStatus[group.mois]?.[status]) }}
+                  </td>
+                }
+                <td class="num">{{ formatDays(result().totalByMonth[group.mois]) }}</td>
+              }
+              <td class="num">{{ formatDays(result().grandTotal) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </div>
+</section>

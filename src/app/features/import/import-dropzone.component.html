@@ -1,0 +1,57 @@
+<section class="import-container">
+  <div class="import-hero">
+    <h1>Triskell — Suivi des temps passés</h1>
+    <p class="subtitle">
+      Chargez votre export Excel Triskell (<code>.xlsm</code> ou <code>.xlsx</code>) pour
+      consulter instantanément les 4 synthèses, 100 % localement dans votre navigateur.
+    </p>
+  </div>
+
+  <div
+    class="dropzone"
+    [class.dropzone-active]="isDragging()"
+    [class.dropzone-loading]="store.loading()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    @if (store.loading()) {
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="dropzone-title">Analyse du fichier Excel en cours…</p>
+      <p class="dropzone-hint">Extraction de la feuille <code>$$trk_Temps Passés V2023</code></p>
+    } @else {
+      <div class="dropzone-icon" aria-hidden="true">&#128196;</div>
+      <p class="dropzone-title">Glissez-déposez votre fichier Triskell ici</p>
+      <p class="dropzone-hint">ou sélectionnez un fichier <code>.xlsm</code> / <code>.xlsx</code></p>
+
+      <label class="btn btn-primary file-trigger">
+        Choisir un fichier
+        <input
+          type="file"
+          accept=".xlsm,.xlsx"
+          (change)="onFileSelected($event)"
+          class="visually-hidden"
+        />
+      </label>
+    }
+  </div>
+
+  @if (store.error(); as errorMsg) {
+    <div class="alert-banner alert-error" role="alert">
+      <span>{{ errorMsg }}</span>
+      <button type="button" class="btn btn-ghost" (click)="store.clearError()">Fermer</button>
+    </div>
+  }
+
+  <ul class="privacy-notes">
+    <li><strong>Confidentialité totale</strong> : aucune donnée n'est envoyée sur un serveur.</li>
+    <li>
+      <strong>Cache de session local</strong> : conservé dans <code>IndexedDB</code> entre deux
+      rafraîchissements (rechargement immédiat en cas de purge GPO).
+    </li>
+    <li>
+      <strong>4 vues incluses</strong> : Synthèse Feuille de Temps, CDG Suivi ESN, Synthèse
+      Ressource et Synthèse Site.
+    </li>
+  </ul>
+</section>

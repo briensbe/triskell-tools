@@ -1,0 +1,41 @@
+.view-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.filter-wide {
+  flex: 1 1 240px;
+}
+
+.filter-divisor {
+  min-width: 120px;
+  max-width: 140px;
+}
+
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  padding-bottom: 0.4rem;
+  cursor: pointer;
+}
+
+.card-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.cdg-scroll {
+  max-height: 360px;
+}

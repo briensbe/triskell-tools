@@ -1,0 +1,101 @@
+<section class="view-section">
+  <div class="filters-bar">
+    <div class="filter-field filter-search">
+      <label for="ss-search">Recherche activité / parent</label>
+      <input
+        id="ss-search"
+        type="search"
+        placeholder="Code, activité racine, lot, évolution…"
+        [value]="search()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="type-filter-group">
+      <span class="group-label">Type parent direct</span>
+      <div class="type-pills">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.pill-active]="selectedTypes().length === 0"
+          (click)="clearParentTypes()"
+        >
+          Tous
+        </button>
+        @for (type of result().availableParentTypes; track type) {
+          <button
+            type="button"
+            class="pill-btn"
+            [class.pill-active]="isTypeSelected(type)"
+            (click)="toggleParentType(type)"
+          >
+            {{ type }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="result-count">{{ result().rows.length }} ligne(s)</div>
+  </div>
+
+  <div class="table-card">
+    @if (result().rows.length === 0) {
+      <div class="empty-state">Aucune ligne ne correspond aux filtres sélectionnés.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Unité</th>
+              <th>Code racine</th>
+              <th>Activité racine</th>
+              <th>Code parent</th>
+              <th>Libellé parent direct</th>
+              <th>Type parent</th>
+              @for (m of result().months; track m) {
+                <th class="num">{{ m }} ({{ monthShortLabels[m] }})</th>
+              }
+              <th class="num">Total général</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (
+              row of result().rows;
+              track row.unite + row.codeActiviteRacine + row.codeParentDirect + row.libelleParentDirect
+            ) {
+              <tr>
+                <td>{{ row.unite }}</td>
+                <td class="code-cell">{{ row.codeActiviteRacine }}</td>
+                <td class="label-cell" [title]="row.activiteRacine">{{ row.activiteRacine }}</td>
+                <td class="code-cell">{{ row.codeParentDirect }}</td>
+                <td class="label-cell" [title]="row.libelleParentDirect">
+                  {{ row.libelleParentDirect }}
+                </td>
+                <td>
+                  <span [class]="badgeClassFor(row.typeParentDirect)">
+                    {{ row.typeParentDirect }}
+                  </span>
+                </td>
+                @for (m of result().months; track m) {
+                  <td class="num">{{ formatDays(row.months[m]) }}</td>
+                }
+                <td class="num total-col">{{ formatDays(row.total) }}</td>
+              </tr>
+            }
+          </tbody>
+
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="6">Total général ({{ result().rows.length }} lignes)</td>
+              @for (m of result().months; track m) {
+                <td class="num">{{ formatDays(result().totalByMonth[m]) }}</td>
+              }
+              <td class="num">{{ formatDays(result().grandTotal) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </div>
+</section>

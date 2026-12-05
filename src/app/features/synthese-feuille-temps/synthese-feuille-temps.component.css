@@ -1,0 +1,130 @@
+.view-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.filter-search {
+  flex: 1 1 220px;
+}
+
+.tree-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.sticky-col-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 360px;
+  max-width: 460px;
+  background: var(--color-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sticky-col-total {
+  position: sticky;
+  left: 360px;
+  z-index: 3;
+  min-width: 96px;
+  border-right: 2px solid var(--color-border-strong);
+}
+
+.data-table thead th.sticky-col-label,
+.data-table thead th.sticky-col-total {
+  z-index: 5;
+  background: #edf2f8;
+}
+
+.data-table tfoot td.sticky-col-label,
+.data-table tfoot td.sticky-col-total {
+  z-index: 5;
+  background: #e6eef8;
+}
+
+.date-col {
+  min-width: 74px;
+  font-size: 0.76rem;
+}
+
+.tree-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+}
+
+.toggle-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.leaf-spacer {
+  display: inline-flex;
+  justify-content: center;
+  width: 20px;
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+}
+
+.level-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.node-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.depth-0 td {
+  font-weight: 700;
+  background: #f5f8fc;
+}
+
+.depth-1 td {
+  font-weight: 600;
+  background: #fafcff;
+}
+
+.depth-0 td.sticky-col-label {
+  background: #f5f8fc;
+}
+
+.depth-1 td.sticky-col-label {
+  background: #fafcff;
+}
