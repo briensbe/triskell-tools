@@ -23,16 +23,21 @@ function formatPct(part: number, total: number): string {
   return `${pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 }
 
-export function buildMonthlyCategoryTable(series: MonthlyCategorySeries): ChartTableModel {
-  const columns: readonly ChartTableColumn[] = [
+export function buildMonthlyCategoryTable(
+  series: MonthlyCategorySeries,
+  excludeNonProductive = false
+): ChartTableModel {
+  const columns: ChartTableColumn[] = [
     { key: 'mois', label: 'Mois', align: 'left', isRowHeader: true },
     { key: 'lot', label: 'Lot', align: 'right' },
     { key: 'evolution', label: 'Évolution', align: 'right' },
     { key: 'maintenance', label: 'Maintenance', align: 'right' },
     { key: 'recurrente', label: 'Récurrent', align: 'right' },
-    { key: 'nonProductive', label: 'Non productif', align: 'right' },
-    { key: 'total', label: 'Total', align: 'right', isTotal: true },
   ];
+  if (!excludeNonProductive) {
+    columns.push({ key: 'nonProductive', label: 'Non productif', align: 'right' });
+  }
+  columns.push({ key: 'total', label: 'Total', align: 'right', isTotal: true });
 
   let sumLot = 0;
   let sumEvo = 0;
@@ -45,7 +50,7 @@ export function buildMonthlyCategoryTable(series: MonthlyCategorySeries): ChartT
     const evolution = series.evolution[idx] ?? 0;
     const maintenance = series.maintenance[idx] ?? 0;
     const recurrente = series.recurrente[idx] ?? 0;
-    const nonProductive = series.nonProductive[idx] ?? 0;
+    const nonProductive = excludeNonProductive ? 0 : (series.nonProductive[idx] ?? 0);
     const total = lot + evolution + maintenance + recurrente + nonProductive;
 
     sumLot += lot;
@@ -88,20 +93,25 @@ export function buildMonthlyCategoryTable(series: MonthlyCategorySeries): ChartT
   return { columns, rows, footerRow };
 }
 
-export function buildActivityMixTable(mix: ActivityMixBreakdown): ChartTableModel {
+export function buildActivityMixTable(
+  mix: ActivityMixBreakdown,
+  excludeNonProductive = false
+): ChartTableModel {
   const columns: readonly ChartTableColumn[] = [
     { key: 'category', label: "Type d'activité", align: 'left', isRowHeader: true },
     { key: 'days', label: 'Jours', align: 'right' },
     { key: 'share', label: 'Part', align: 'right', isTotal: true },
   ];
 
-  const entries: ReadonlyArray<{ id: string; label: string; value: number }> = [
+  const entries: Array<{ id: string; label: string; value: number }> = [
     { id: 'lot', label: 'Lot (Build)', value: mix.lot },
     { id: 'evolution', label: 'Évolution (Build)', value: mix.evolution },
     { id: 'maintenance', label: 'Maintenance (Run)', value: mix.maintenance },
     { id: 'recurrente', label: 'Récurrent', value: mix.recurrente },
-    { id: 'nonProductive', label: 'Non productif', value: mix.nonProductive },
   ];
+  if (!excludeNonProductive) {
+    entries.push({ id: 'nonProductive', label: 'Non productif', value: mix.nonProductive });
+  }
 
   const total = entries.reduce((acc, e) => acc + e.value, 0);
 

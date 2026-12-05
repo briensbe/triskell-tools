@@ -38,6 +38,7 @@ export class DashboardComponent {
   protected readonly typeFilter = signal<string>('ALL');
   protected readonly statutMode = signal<'ALL' | 'CONSOLIDATED'>('ALL');
   protected readonly topDimension = signal<TopConsumersDimension>('activiteRacine');
+  protected readonly excludeNonProductive = signal<boolean>(true);
 
   protected readonly monthFullLabels = MONTH_FULL_LABELS;
   protected readonly formatDays = formatDays;
@@ -51,26 +52,31 @@ export class DashboardComponent {
       typeRessource: this.typeFilter(),
       statutMode: this.statutMode(),
       topDimension: this.topDimension(),
+      excludeNonProductive: this.excludeNonProductive(),
     })
   );
 
   protected readonly monthlyActivityChart = computed<ChartConfiguration>(() => {
     const s = this.analytics().monthlyByCategory;
+    const datasets = [
+      { label: 'Lot', data: s.lot, backgroundColor: '#0284c7' },
+      { label: 'Évolution', data: s.evolution, backgroundColor: '#7c3aed' },
+      { label: 'Maintenance', data: s.maintenance, backgroundColor: '#d97706' },
+      { label: 'Récurrent', data: s.recurrente, backgroundColor: '#64748b' },
+    ];
+    if (!this.excludeNonProductive()) {
+      datasets.push({
+        label: 'Non productif',
+        data: s.nonProductive,
+        backgroundColor: '#e2e8f0',
+      });
+    }
+
     return {
       type: 'bar',
       data: {
         labels: s.months.map((m) => MONTH_SHORT_LABELS[m]),
-        datasets: [
-          { label: 'Lot', data: s.lot, backgroundColor: '#0284c7' },
-          { label: 'Évolution', data: s.evolution, backgroundColor: '#7c3aed' },
-          { label: 'Maintenance', data: s.maintenance, backgroundColor: '#d97706' },
-          { label: 'Récurrent', data: s.recurrente, backgroundColor: '#64748b' },
-          {
-            label: 'Non productif',
-            data: s.nonProductive,
-            backgroundColor: '#e2e8f0',
-          },
-        ],
+        datasets,
       },
       options: {
         responsive: true,
@@ -89,32 +95,29 @@ export class DashboardComponent {
 
   protected readonly activityMixChart = computed<ChartConfiguration>(() => {
     const m = this.analytics().activityMix;
+    const labels = [
+      'Lot (Build)',
+      'Évolution (Build)',
+      'Maintenance (Run)',
+      'Récurrent',
+    ];
+    const data = [m.lot, m.evolution, m.maintenance, m.recurrente];
+    const backgroundColor = ['#0284c7', '#7c3aed', '#d97706', '#64748b'];
+
+    if (!this.excludeNonProductive()) {
+      labels.push('Non productif');
+      data.push(m.nonProductive);
+      backgroundColor.push('#cbd5e1');
+    }
+
     return {
       type: 'doughnut',
       data: {
-        labels: [
-          'Lot (Build)',
-          'Évolution (Build)',
-          'Maintenance (Run)',
-          'Récurrent',
-          'Non productif',
-        ],
+        labels,
         datasets: [
           {
-            data: [
-              m.lot,
-              m.evolution,
-              m.maintenance,
-              m.recurrente,
-              m.nonProductive,
-            ],
-            backgroundColor: [
-              '#0284c7',
-              '#7c3aed',
-              '#d97706',
-              '#64748b',
-              '#cbd5e1',
-            ],
+            data,
+            backgroundColor,
             borderWidth: 1,
           },
         ],
@@ -200,11 +203,17 @@ export class DashboardComponent {
   });
 
   protected readonly monthlyActivityTable = computed(() =>
-    buildMonthlyCategoryTable(this.analytics().monthlyByCategory)
+    buildMonthlyCategoryTable(
+      this.analytics().monthlyByCategory,
+      this.excludeNonProductive()
+    )
   );
 
   protected readonly activityMixTable = computed(() =>
-    buildActivityMixTable(this.analytics().activityMix)
+    buildActivityMixTable(
+      this.analytics().activityMix,
+      this.excludeNonProductive()
+    )
   );
 
   protected readonly topConsumersTable = computed(() =>
@@ -238,5 +247,9 @@ export class DashboardComponent {
 
   protected setTopDimension(dim: TopConsumersDimension): void {
     this.topDimension.set(dim);
+  }
+
+  protected onExcludeNonProductiveChange(event: Event): void {
+    this.excludeNonProductive.set((event.target as HTMLInputElement).checked);
   }
 }

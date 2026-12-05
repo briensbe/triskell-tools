@@ -13,6 +13,7 @@ export interface DashboardFilters {
   typeRessource: string; // 'ALL' | 'Interne' | 'Externe'
   statutMode: 'ALL' | 'CONSOLIDATED';
   topDimension: TopConsumersDimension;
+  excludeNonProductive?: boolean;
 }
 
 export interface DashboardKpis {
@@ -135,6 +136,7 @@ export interface DeveloperWorkspaceFilters {
   mois: number | null; // null = année complète pour KPIs/top ; calendrier affiche calendarMonth
   calendarYear: number;
   calendarMonth: number;
+  excludeNonProductive?: boolean;
 }
 
 export interface DeveloperWorkspaceResult {

@@ -27,6 +27,16 @@
         }
       </select>
     </div>
+
+    <div class="checkbox-field">
+      <input
+        id="dev-exclude-np"
+        type="checkbox"
+        [checked]="excludeNonProductive()"
+        (change)="onExcludeNonProductiveChange($event)"
+      />
+      <label for="dev-exclude-np">Exclure « Non productif »</label>
+    </div>
   </search>
 
   <!-- 4 cartes KPI personnelles -->
@@ -35,7 +45,11 @@
       <span class="kpi-label">Temps total saisi</span>
       <strong class="kpi-value">{{ formatDaysFixed(workspace().kpis.totalDays) }} j</strong>
       <span class="kpi-sub">
-        Dont {{ formatDaysFixed(workspace().kpis.productiveDays) }} j hors absences
+        @if (excludeNonProductive()) {
+          Activités non productives exclues
+        } @else {
+          Dont {{ formatDaysFixed(workspace().kpis.productiveDays) }} j hors absences
+        }
       </span>
     </article>
 

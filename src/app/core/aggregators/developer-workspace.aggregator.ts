@@ -161,7 +161,11 @@ export function buildDeveloperWorkspace(
   for (const e of resourceEntries) {
     const cat = classifyActivityCategory(e.typeParentDirect);
     const mIdx = e.mois - 1;
-    if (mIdx >= 0 && mIdx < 12) {
+    if (
+      mIdx >= 0 &&
+      mIdx < 12 &&
+      !(filters.excludeNonProductive && cat === 'nonProductive')
+    ) {
       monthlyByCategory[cat][mIdx] = roundDays(
         monthlyByCategory[cat][mIdx] + e.tempsSaisi
       );
@@ -212,7 +216,9 @@ export function buildDeveloperWorkspace(
   for (const e of periodEntries) {
     const d = e.tempsSaisi;
     const cat = classifyActivityCategory(e.typeParentDirect);
-    totalDays = roundDays(totalDays + d);
+    if (!(filters.excludeNonProductive && cat === 'nonProductive')) {
+      totalDays = roundDays(totalDays + d);
+    }
 
     if (e.tri) {
       dayTotals.set(e.tri, roundDays((dayTotals.get(e.tri) ?? 0) + d));

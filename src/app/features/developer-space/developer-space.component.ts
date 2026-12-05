@@ -44,6 +44,7 @@ export class DeveloperSpaceComponent {
 
   protected readonly selectedResource = signal<string>(readStoredResource());
   protected readonly moisFilter = signal<number | null>(null);
+  protected readonly excludeNonProductive = signal<boolean>(true);
   protected readonly calendarYear = signal<number>(new Date().getFullYear());
   protected readonly calendarMonth = signal<number>(1);
   protected readonly selectedDayTri = signal<string | null>(null);
@@ -87,6 +88,7 @@ export class DeveloperSpaceComponent {
       mois: this.moisFilter(),
       calendarYear: this.calendarYear(),
       calendarMonth: this.calendarMonth(),
+      excludeNonProductive: this.excludeNonProductive(),
     })
   );
 
@@ -103,21 +105,25 @@ export class DeveloperSpaceComponent {
 
   protected readonly monthlyMixChart = computed<ChartConfiguration>(() => {
     const s = this.workspace().monthlyByCategory;
+    const datasets = [
+      { label: 'Lot', data: s.lot, backgroundColor: '#0284c7' },
+      { label: 'Évolution', data: s.evolution, backgroundColor: '#7c3aed' },
+      { label: 'Maintenance', data: s.maintenance, backgroundColor: '#d97706' },
+      { label: 'Récurrent', data: s.recurrente, backgroundColor: '#64748b' },
+    ];
+    if (!this.excludeNonProductive()) {
+      datasets.push({
+        label: 'Non productif',
+        data: s.nonProductive,
+        backgroundColor: '#e2e8f0',
+      });
+    }
+
     return {
       type: 'bar',
       data: {
         labels: s.months.map((m) => MONTH_SHORT_LABELS[m]),
-        datasets: [
-          { label: 'Lot', data: s.lot, backgroundColor: '#0284c7' },
-          { label: 'Évolution', data: s.evolution, backgroundColor: '#7c3aed' },
-          { label: 'Maintenance', data: s.maintenance, backgroundColor: '#d97706' },
-          { label: 'Récurrent', data: s.recurrente, backgroundColor: '#64748b' },
-          {
-            label: 'Non productif',
-            data: s.nonProductive,
-            backgroundColor: '#e2e8f0',
-          },
-        ],
+        datasets,
       },
       options: {
         responsive: true,
@@ -135,7 +141,10 @@ export class DeveloperSpaceComponent {
   });
 
   protected readonly monthlyMixTable = computed(() =>
-    buildMonthlyCategoryTable(this.workspace().monthlyByCategory)
+    buildMonthlyCategoryTable(
+      this.workspace().monthlyByCategory,
+      this.excludeNonProductive()
+    )
   );
 
   protected onResourceChange(value: string): void {
@@ -154,6 +163,10 @@ export class DeveloperSpaceComponent {
       this.calendarMonth.set(m);
       this.selectedDayTri.set(null);
     }
+  }
+
+  protected onExcludeNonProductiveChange(event: Event): void {
+    this.excludeNonProductive.set((event.target as HTMLInputElement).checked);
   }
 
   protected prevCalendarMonth(): void {

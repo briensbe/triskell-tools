@@ -134,13 +134,22 @@ export function buildDashboardAnalytics(
       a.ressource.localeCompare(b.ressource, 'fr')
   );
 
-  // Filtrage final pour KPIs et graphiques (incluant statutMode)
-  const chartEntries =
-    filters.statutMode === 'CONSOLIDATED'
-      ? scopedEntries.filter((e) =>
-          CONSOLIDATED_TIMESHEET_STATUSES.has(e.statutFeuilleTemps)
-        )
-      : scopedEntries;
+  // Filtrage final pour KPIs et graphiques (incluant statutMode et exclusion Non productif)
+  const chartEntries = scopedEntries.filter((e) => {
+    if (
+      filters.statutMode === 'CONSOLIDATED' &&
+      !CONSOLIDATED_TIMESHEET_STATUSES.has(e.statutFeuilleTemps)
+    ) {
+      return false;
+    }
+    if (
+      filters.excludeNonProductive &&
+      classifyActivityCategory(e.typeParentDirect) === 'nonProductive'
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   const monthlyByCategory: MonthlyCategorySeries = {
     months: ALL_MONTHS,

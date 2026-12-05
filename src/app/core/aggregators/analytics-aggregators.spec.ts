@@ -136,6 +136,26 @@ describe('Agrégateurs Analytiques V2', () => {
       // Top par Chantier
       expect(res.topConsumers.map((t) => t.label)).toContain('Chantier Sécu');
     });
+
+    it('exclut les activités non productives des KPIs et séries tout en conservant les anomalies', () => {
+      const res = buildDashboardAnalytics(entries, {
+        mois: null,
+        site: 'ALL',
+        typeRessource: 'ALL',
+        statutMode: 'ALL',
+        topDimension: 'activiteRacine',
+        excludeNonProductive: true,
+      });
+
+      expect(res.kpis.totalAllDays).toBe(3.5);
+      expect(res.kpis.totalProductiveAndRecurrentDays).toBe(3.5);
+      expect(res.activityMix.nonProductive).toBe(0);
+      expect(res.monthlyByCategory.nonProductive.every((v) => v === 0)).toBe(true);
+      // En janvier : Alice a 1j Lot + 0.5j Maintenance = 1.5j (les 1j Congés sont exclus)
+      expect(res.monthlyInternalExternal.interne[0]).toBe(1.5);
+      // Le radar d'anomalies continue de prendre en compte les journées complètes
+      expect(res.anomalies).toHaveLength(1);
+    });
   });
 
   describe('buildDeveloperWorkspace', () => {
@@ -165,6 +185,24 @@ describe('Agrégateurs Analytiques V2', () => {
       expect(day7?.state).toBe('absence');
       expect(res.calendarDays.length % 7).toBe(0);
       expect(res.topContributions).toHaveLength(2);
+    });
+
+    it('exclut les activités non productives du total et du graphique mensuel tout en gardant le calendrier complet', () => {
+      const res = buildDeveloperWorkspace(entries, {
+        ressource: 'Alice MARTIN',
+        mois: 1,
+        calendarYear: 2026,
+        calendarMonth: 1,
+        excludeNonProductive: true,
+      });
+
+      expect(res.kpis.totalDays).toBe(1.5);
+      expect(res.kpis.productiveDays).toBe(1.5);
+      expect(res.monthlyByCategory.nonProductive.every((v) => v === 0)).toBe(true);
+      // Le calendrier et la détection des jours à régulariser restent complets
+      const day7 = res.calendarDays.find((d) => d.tri === '20260107');
+      expect(day7?.state).toBe('absence');
+      expect(res.kpis.daysToRegularize).toBe(1);
     });
   });
 });

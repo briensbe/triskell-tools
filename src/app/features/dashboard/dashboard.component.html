@@ -1,5 +1,5 @@
 <section class="dashboard-view">
-  <div class="filters-bar">
+  <search class="filters-bar" aria-label="Filtres du tableau de bord">
     <div class="filter-field">
       <label for="dash-mois">Période</label>
       <select
@@ -41,7 +41,17 @@
         <option value="CONSOLIDATED">Consolidés uniquement (Submitted + Re-Submitted)</option>
       </select>
     </div>
-  </div>
+
+    <div class="checkbox-field">
+      <input
+        id="dash-exclude-np"
+        type="checkbox"
+        [checked]="excludeNonProductive()"
+        (change)="onExcludeNonProductiveChange($event)"
+      />
+      <label for="dash-exclude-np">Exclure « Non productif »</label>
+    </div>
+  </search>
 
   <!-- 4 cartes KPI -->
   <div class="kpi-grid">
@@ -51,7 +61,11 @@
         {{ formatDaysFixed(analytics().kpis.totalProductiveAndRecurrentDays) }} j
       </strong>
       <span class="kpi-sub">
-        Total brut (avec absences) : {{ formatDaysFixed(analytics().kpis.totalAllDays) }} j
+        @if (excludeNonProductive()) {
+          Activités non productives exclues
+        } @else {
+          Total brut (avec absences) : {{ formatDaysFixed(analytics().kpis.totalAllDays) }} j
+        }
       </span>
     </article>
 
