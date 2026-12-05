@@ -28,17 +28,17 @@ export class ImportDropzoneComponent {
     event.stopPropagation();
     this.isDragging.set(false);
 
-    const file = event.dataTransfer?.files?.[0];
-    if (file) {
-      await this.store.loadFile(file);
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      await this.store.addFiles(files);
     }
   }
 
   protected async onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) {
-      await this.store.loadFile(file);
+    const files = input.files;
+    if (files && files.length > 0) {
+      await this.store.addFiles(files);
       input.value = '';
     }
   }

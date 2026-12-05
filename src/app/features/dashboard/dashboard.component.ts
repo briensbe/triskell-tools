@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ChartConfiguration, LegendItem } from 'chart.js';
 import { buildDashboardAnalytics } from '../../core/aggregators';
 import { TopConsumersDimension } from '../../core/models';
@@ -11,6 +11,7 @@ import {
   formatEtp,
 } from '../../core/utils/format.utils';
 import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+import { createBarLabelsPlugin } from '../../shared/chart-canvas/bar-labels.plugin';
 import {
   createDoughnutLabelsPlugin,
   formatSharePct,
@@ -60,6 +61,16 @@ export class DashboardComponent {
     })
   );
 
+  constructor() {
+    effect(() => {
+      const available = this.analytics().availableMonths;
+      const selected = this.moisFilter();
+      if (selected !== null && available.length > 0 && !available.includes(selected)) {
+        this.moisFilter.set(null);
+      }
+    });
+  }
+
   protected readonly monthlyActivityChart = computed<ChartConfiguration>(() => {
     const s = this.analytics().monthlyByCategory;
     const datasets = [
@@ -94,6 +105,7 @@ export class DashboardComponent {
           y: { stacked: true, title: { display: true, text: 'Jours' } },
         },
       },
+      plugins: [createBarLabelsPlugin({ mode: 'percent' })],
     };
   });
 
@@ -254,6 +266,7 @@ export class DashboardComponent {
           x: { title: { display: true, text: 'Jours' } },
         },
       },
+      plugins: [createBarLabelsPlugin({ mode: 'value' })],
     };
   });
 
@@ -280,6 +293,7 @@ export class DashboardComponent {
           y: { stacked: true, title: { display: true, text: 'Jours' } },
         },
       },
+      plugins: [createBarLabelsPlugin({ mode: 'percent' })],
     };
   });
 

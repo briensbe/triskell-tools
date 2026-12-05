@@ -62,10 +62,14 @@ export interface TimesheetEntry {
   periode: string;
 }
 
+export type ExportDateOrigin = 'excel' | 'file' | 'import' | 'legacy';
+
 export interface DatasetMetadata {
   fileName: string;
   sheetName: string;
   loadedAt: string;
+  exportDate?: string;
+  dateOrigin?: ExportDateOrigin;
   rowCount: number;
   resourceCount: number;
   years: number[];
@@ -78,6 +82,83 @@ export interface DatasetMetadata {
 export interface TimesheetDataset {
   metadata: DatasetMetadata;
   entries: TimesheetEntry[];
+}
+
+export interface ImportedSource {
+  id: string;
+  fileName: string;
+  sheetName: string;
+  exportDate: string;
+  dateOrigin: ExportDateOrigin;
+  importedAt: string;
+  metadata: DatasetMetadata;
+  entries: TimesheetEntry[];
+}
+
+export interface SourceMergeStats {
+  sourceId: string;
+  totalRows: number;
+  activeRows: number;
+  overriddenRows: number;
+  fullyOverridden: boolean;
+}
+
+export interface MergedSourcesResult {
+  entries: TimesheetEntry[];
+  sourceStats: Record<string, SourceMergeStats>;
+}
+
+/** Construit les métadonnées agrégées pour une liste de lignes de temps. */
+export function buildDatasetMetadata(
+  fileName: string,
+  sheetName: string,
+  entries: readonly TimesheetEntry[],
+  options?: {
+    loadedAt?: string;
+    exportDate?: string;
+    dateOrigin?: ExportDateOrigin;
+  }
+): DatasetMetadata {
+  const resources = new Set<string>();
+  const years = new Set<number>();
+  const months = new Set<number>();
+  const units = new Set<string>();
+  let minTri = '';
+  let maxTri = '';
+  let minDate = '';
+  let maxDate = '';
+
+  for (const entry of entries) {
+    if (entry.ressource) resources.add(entry.ressource);
+    if (entry.annee) years.add(entry.annee);
+    if (entry.mois) months.add(entry.mois);
+    if (entry.unite) units.add(entry.unite);
+    if (entry.tri) {
+      if (!minTri || entry.tri < minTri) {
+        minTri = entry.tri;
+        minDate = entry.dateDebutConso || entry.tri;
+      }
+      if (!maxTri || entry.tri > maxTri) {
+        maxTri = entry.tri;
+        maxDate = entry.dateFinConso || entry.dateDebutConso || entry.tri;
+      }
+    }
+  }
+
+  return {
+    fileName,
+    sheetName,
+    loadedAt: options?.loadedAt ?? new Date().toISOString(),
+    exportDate: options?.exportDate,
+    dateOrigin: options?.dateOrigin,
+    rowCount: entries.length,
+    resourceCount: resources.size,
+    years: [...years].sort((a, b) => a - b),
+    months: [...months].sort((a, b) => a - b),
+    minDate,
+    maxDate,
+    units: [...units].sort((a, b) => a.localeCompare(b, 'fr')),
+  };
 }
 
 /** Arrondi contrôlé à 4 décimales pour éviter les artefacts binaires IEEE 754. */

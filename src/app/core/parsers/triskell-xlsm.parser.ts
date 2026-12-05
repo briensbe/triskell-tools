@@ -1,8 +1,9 @@
 import { unzipSync } from 'fflate';
 import {
-  DatasetMetadata,
+  ExportDateOrigin,
   TimesheetDataset,
   TimesheetEntry,
+  buildDatasetMetadata,
   roundDays,
 } from '../models';
 
@@ -233,48 +234,70 @@ function toNumber(raw: string | undefined, fallback = 0): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function buildMetadata(
-  fileName: string,
-  sheetName: string,
-  entries: TimesheetEntry[]
-): DatasetMetadata {
-  const resources = new Set<string>();
-  const years = new Set<number>();
-  const months = new Set<number>();
-  const units = new Set<string>();
-  let minTri = '';
-  let maxTri = '';
-  let minDate = '';
-  let maxDate = '';
+function parseIsoDate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ts = Date.parse(trimmed);
+  return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+}
 
-  for (const entry of entries) {
-    if (entry.ressource) resources.add(entry.ressource);
-    if (entry.annee) years.add(entry.annee);
-    if (entry.mois) months.add(entry.mois);
-    if (entry.unite) units.add(entry.unite);
-    if (entry.tri) {
-      if (!minTri || entry.tri < minTri) {
-        minTri = entry.tri;
-        minDate = entry.dateDebutConso || entry.tri;
+function readCoreXmlDate(doc: Document, localName: 'modified' | 'created'): string | null {
+  const byNs = doc.getElementsByTagNameNS('http://purl.org/dc/terms/', localName);
+  if (byNs.length > 0) {
+    const parsed = parseIsoDate(byNs[0].textContent);
+    if (parsed) return parsed;
+  }
+  const byPrefixed = doc.getElementsByTagName(`dcterms:${localName}`);
+  if (byPrefixed.length > 0) {
+    const parsed = parseIsoDate(byPrefixed[0].textContent);
+    if (parsed) return parsed;
+  }
+  const byLocal = doc.getElementsByTagName(localName);
+  if (byLocal.length > 0) {
+    const parsed = parseIsoDate(byLocal[0].textContent);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+export function extractExportDate(
+  coreXml: string | null,
+  fileLastModified?: number
+): { exportDate: string; dateOrigin: ExportDateOrigin } {
+  if (coreXml) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(coreXml, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length === 0) {
+        const modified = readCoreXmlDate(doc, 'modified');
+        if (modified) {
+          return { exportDate: modified, dateOrigin: 'excel' };
+        }
+        const created = readCoreXmlDate(doc, 'created');
+        if (created) {
+          return { exportDate: created, dateOrigin: 'excel' };
+        }
       }
-      if (!maxTri || entry.tri > maxTri) {
-        maxTri = entry.tri;
-        maxDate = entry.dateFinConso || entry.dateDebutConso || entry.tri;
-      }
+    } catch {
+      // Fallback silencieux sur file.lastModified si core.xml est malformé
     }
   }
 
+  if (
+    typeof fileLastModified === 'number' &&
+    Number.isFinite(fileLastModified) &&
+    fileLastModified > 0
+  ) {
+    return {
+      exportDate: new Date(fileLastModified).toISOString(),
+      dateOrigin: 'file',
+    };
+  }
+
   return {
-    fileName,
-    sheetName,
-    loadedAt: new Date().toISOString(),
-    rowCount: entries.length,
-    resourceCount: resources.size,
-    years: [...years].sort((a, b) => a - b),
-    months: [...months].sort((a, b) => a - b),
-    minDate,
-    maxDate,
-    units: [...units].sort((a, b) => a.localeCompare(b, 'fr')),
+    exportDate: new Date().toISOString(),
+    dateOrigin: 'import',
   };
 }
 
@@ -289,7 +312,8 @@ export function validateFileExtension(fileName: string): void {
 
 export function parseTriskellBuffer(
   buffer: ArrayBuffer | Uint8Array,
-  fileName: string
+  fileName: string,
+  fileLastModified?: number
 ): TimesheetDataset {
   validateFileExtension(fileName);
 
@@ -402,12 +426,21 @@ export function parseTriskellBuffer(
     periode: (row[iPeriode] ?? '').trim(),
   }));
 
-  const metadata = buildMetadata(fileName, sheetName, entries);
+  const coreBytes = files['docProps/core.xml'];
+  const { exportDate, dateOrigin } = extractExportDate(
+    coreBytes ? textDecoder.decode(coreBytes) : null,
+    fileLastModified
+  );
+
+  const metadata = buildDatasetMetadata(fileName, sheetName, entries, {
+    exportDate,
+    dateOrigin,
+  });
   return { metadata, entries };
 }
 
 export async function parseTriskellFile(file: File): Promise<TimesheetDataset> {
   validateFileExtension(file.name);
   const buffer = await file.arrayBuffer();
-  return parseTriskellBuffer(buffer, file.name);
+  return parseTriskellBuffer(buffer, file.name, file.lastModified);
 }

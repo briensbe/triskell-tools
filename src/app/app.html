@@ -9,9 +9,27 @@
     <header class="topbar">
       <div class="brand-block">
         <span class="brand-title">Triskell Tools</span>
+
+        @if (store.availableYears().length > 1) {
+          <label class="year-selector">
+            <span class="year-selector-label">Année</span>
+            <select
+              class="year-select"
+              aria-label="Année active"
+              [value]="store.activeYear()"
+              (change)="onYearChange($event)"
+            >
+              @for (year of store.availableYears(); track year) {
+                <option [value]="year" [selected]="year === store.activeYear()">{{ year }}</option>
+              }
+            </select>
+          </label>
+        } @else if (store.activeYear(); as year) {
+          <span class="meta-pill meta-pill-year">Année {{ year }}</span>
+        }
+
         @if (store.metadata(); as meta) {
           <div class="meta-pills">
-            <span class="meta-pill" [title]="meta.fileName">{{ meta.fileName }}</span>
             <span class="meta-pill">{{ meta.minDate }} &rarr; {{ meta.maxDate }}</span>
             <span class="meta-pill">{{ meta.rowCount.toLocaleString('fr-FR') }} lignes</span>
             <span class="meta-pill">{{ meta.resourceCount }} ressources</span>
@@ -20,15 +38,19 @@
       </div>
 
       <div class="topbar-actions">
-        <label class="btn file-btn">
-          Changer de fichier
+        <label class="btn btn-primary file-btn">
+          + Ajouter un export
           <input
             type="file"
             accept=".xlsm,.xlsx"
+            multiple
             class="visually-hidden"
-            (change)="onReplaceFile($event)"
+            (change)="onAddFiles($event)"
           />
         </label>
+        <button type="button" class="btn" (click)="openSourcesPanel()">
+          Sources ({{ store.sources().length }})
+        </button>
         <button type="button" class="btn" (click)="onClear()">Vider</button>
       </div>
     </header>
@@ -83,5 +105,7 @@
     <main class="main-content">
       <router-outlet />
     </main>
+
+    <app-sources-panel [open]="sourcesPanelOpen()" (closed)="closeSourcesPanel()" />
   </div>
 }

@@ -4,6 +4,7 @@ import {
   ElementRef,
   OnDestroy,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -78,6 +79,16 @@ export class SyntheseFeuilleTempsComponent implements OnDestroy {
 
   private readonly scrollTop = signal<number>(0);
   private readonly viewportHeight = signal<number>(720);
+
+  constructor() {
+    effect(() => {
+      const available = this.result().availableMonths;
+      const selected = this.moisFilter();
+      if (selected !== null && available.length > 0 && !available.includes(selected)) {
+        this.moisFilter.set(null);
+      }
+    });
+  }
 
   protected readonly hierarchyLevels = HIERARCHY_LEVELS;
   protected readonly monthFullLabels = MONTH_FULL_LABELS;

@@ -71,13 +71,21 @@ export class DeveloperSpaceComponent {
 
   constructor() {
     effect(() => {
+      const activeYear = this.store.activeYear();
       const meta = this.store.metadata();
-      if (!meta) return;
-      if (meta.years.length > 0) {
+      if (activeYear !== null) {
+        this.calendarYear.set(activeYear);
+      } else if (meta && meta.years.length > 0) {
         this.calendarYear.set(meta.years[meta.years.length - 1]);
       }
+
+      if (!meta) return;
       if (meta.months.length > 0) {
         this.calendarMonth.set(meta.months[meta.months.length - 1]);
+        const selectedMois = this.moisFilter();
+        if (selectedMois !== null && !meta.months.includes(selectedMois)) {
+          this.moisFilter.set(null);
+        }
       }
     });
   }

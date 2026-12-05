@@ -30,6 +30,7 @@ function buildMockWorkbook(options: {
   sheetName?: string;
   headers?: readonly string[];
   rows?: (string | number | undefined)[][];
+  coreXml?: string;
 }): Uint8Array {
   const sheetName = options.sheetName ?? PRIMARY_SHEET_NAME;
   const headers = options.headers ?? REQUIRED_COLUMNS;
@@ -91,12 +92,16 @@ function buildMockWorkbook(options: {
   <sheetData>${sheetRowsXml}</sheetData>
 </worksheet>`;
 
-  return zipSync({
+  const files: Record<string, Uint8Array> = {
     'xl/workbook.xml': strToU8(workbookXml),
     'xl/_rels/workbook.xml.rels': strToU8(relsXml),
     'xl/sharedStrings.xml': strToU8(ssXml),
     'xl/worksheets/sheet1.xml': strToU8(sheetXml),
-  });
+  };
+  if (options.coreXml !== undefined) {
+    files['docProps/core.xml'] = strToU8(options.coreXml);
+  }
+  return zipSync(files);
 }
 
 describe('parseTriskellBuffer', () => {
@@ -200,5 +205,45 @@ describe('parseTriskellBuffer', () => {
     expect(() => parseTriskellBuffer(buffer, 'missing-cols.xlsx')).toThrowError(
       /Temps saisi \(jour\).*Statut feuille de temps/
     );
+  });
+
+  it('extrait la date d export depuis docProps/core.xml (dcterms:modified en priorité)', () => {
+    const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+  xmlns:dcterms="http://purl.org/dc/terms/"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dcterms:created xsi:type="dcterms:W3CDTF">2026-01-10T08:00:00Z</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">2026-04-02T14:30:00Z</dcterms:modified>
+</cp:coreProperties>`;
+
+    const buffer = buildMockWorkbook({ coreXml });
+    const fallbackMs = Date.parse('2026-05-01T10:00:00Z');
+    const dataset = parseTriskellBuffer(buffer, 'export-2026.xlsm', fallbackMs);
+
+    expect(dataset.metadata.exportDate).toBe('2026-04-02T14:30:00.000Z');
+    expect(dataset.metadata.dateOrigin).toBe('excel');
+  });
+
+  it('se replie sur dcterms:created si dcterms:modified est absent dans core.xml', () => {
+    const coreXml = `<?xml version="1.0" encoding="UTF-8"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+  xmlns:dcterms="http://purl.org/dc/terms/">
+  <dcterms:created>2026-02-15T09:15:00Z</dcterms:created>
+</cp:coreProperties>`;
+
+    const buffer = buildMockWorkbook({ coreXml });
+    const dataset = parseTriskellBuffer(buffer, 'export-2026.xlsm');
+
+    expect(dataset.metadata.exportDate).toBe('2026-02-15T09:15:00.000Z');
+    expect(dataset.metadata.dateOrigin).toBe('excel');
+  });
+
+  it('se replie sur file.lastModified si core.xml est absent', () => {
+    const buffer = buildMockWorkbook({});
+    const lastModMs = Date.parse('2026-03-20T16:45:00Z');
+    const dataset = parseTriskellBuffer(buffer, 'export-2026.xlsm', lastModMs);
+
+    expect(dataset.metadata.exportDate).toBe('2026-03-20T16:45:00.000Z');
+    expect(dataset.metadata.dateOrigin).toBe('file');
   });
 });

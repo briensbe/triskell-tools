@@ -2,8 +2,9 @@
   <div class="import-hero">
     <h1>Triskell — Suivi des temps passés</h1>
     <p class="subtitle">
-      Chargez votre export Excel Triskell (<code>.xlsm</code> ou <code>.xlsx</code>) pour
-      consulter instantanément les 4 synthèses, 100 % localement dans votre navigateur.
+      Chargez un ou plusieurs exports Excel Triskell (<code>.xlsm</code> ou <code>.xlsx</code>)
+      pour cumuler vos années et consulter instantanément vos synthèses, 100 % localement dans
+      votre navigateur.
     </p>
   </div>
 
@@ -21,14 +22,18 @@
       <p class="dropzone-hint">Extraction de la feuille <code>$$trk_Temps Passés V2023</code></p>
     } @else {
       <div class="dropzone-icon" aria-hidden="true">&#128196;</div>
-      <p class="dropzone-title">Glissez-déposez votre fichier Triskell ici</p>
-      <p class="dropzone-hint">ou sélectionnez un fichier <code>.xlsm</code> / <code>.xlsx</code></p>
+      <p class="dropzone-title">Glissez-déposez vos fichiers Triskell ici</p>
+      <p class="dropzone-hint">
+        un ou plusieurs fichiers <code>.xlsm</code> / <code>.xlsx</code> (fusion automatique par
+        date d'export)
+      </p>
 
       <label class="btn btn-primary file-trigger">
-        Choisir un fichier
+        Choisir un ou plusieurs fichiers
         <input
           type="file"
           accept=".xlsm,.xlsx"
+          multiple
           (change)="onFileSelected($event)"
           class="visually-hidden"
         />

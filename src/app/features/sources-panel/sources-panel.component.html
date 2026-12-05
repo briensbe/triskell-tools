@@ -1,0 +1,112 @@
+@if (open()) {
+  <div class="sources-backdrop" (click)="onBackdropClick()" aria-hidden="true"></div>
+
+  <aside
+    class="sources-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sources-panel-title"
+  >
+    <header class="drawer-header">
+      <div>
+        <h2 id="sources-panel-title" class="drawer-title">
+          Sources importées ({{ store.sources().length }})
+        </h2>
+        <p class="drawer-subtitle">
+          {{ store.allEntries().length.toLocaleString('fr-FR') }} lignes consolidées ·
+          {{ store.availableYears().length }}
+          {{ store.availableYears().length > 1 ? 'années' : 'année' }}
+        </p>
+      </div>
+      <button type="button" class="btn btn-ghost" (click)="onClose()" aria-label="Fermer">
+        Fermer
+      </button>
+    </header>
+
+    <div class="drawer-rule-note">
+      <strong>Règle de fusion :</strong> pour chaque tranche
+      <code>(Dpt, Unité, Année, Mois)</code>, l'export dont la date est la plus récente remplace
+      intégralement les exports antérieurs.
+    </div>
+
+    <div class="drawer-body">
+      @for (source of sortedSources(); track source.id) {
+        @let stats = store.sourceStats()[source.id];
+        <article class="source-card" [class.source-card-obsolete]="stats?.fullyOverridden">
+          <div class="source-card-top">
+            <div class="source-title-wrap">
+              <span class="source-name" [title]="source.fileName">{{ source.fileName }}</span>
+              @if (stats?.fullyOverridden) {
+                <span class="badge badge-warning">Entièrement remplacé</span>
+              }
+            </div>
+            <button
+              type="button"
+              class="btn btn-danger-ghost"
+              (click)="onRemoveSource(source.id)"
+              [attr.aria-label]="'Supprimer ' + source.fileName"
+            >
+              Supprimer
+            </button>
+          </div>
+
+          <div class="source-meta-row">
+            <span class="source-date">
+              Export : <strong>{{ formatDateTime(source.exportDate) }}</strong>
+            </span>
+            <span
+              class="badge badge-origin"
+              [class.badge-origin-excel]="source.dateOrigin === 'excel'"
+              [title]="dateOriginTitle(source.dateOrigin)"
+            >
+              {{ dateOriginLabel(source.dateOrigin) }}
+            </span>
+          </div>
+
+          <div class="source-meta-row">
+            <span>
+              Années :
+              <strong>{{ source.metadata.years.join(', ') || '—' }}</strong>
+            </span>
+            @if (source.metadata.minDate && source.metadata.maxDate) {
+              <span class="source-range">
+                {{ source.metadata.minDate }} &rarr; {{ source.metadata.maxDate }}
+              </span>
+            }
+          </div>
+
+          @if (stats) {
+            <div class="source-stats-row">
+              <span class="stat-active">
+                {{ stats.activeRows.toLocaleString('fr-FR') }} retenues
+              </span>
+              <span class="stat-sep">/</span>
+              <span>{{ stats.totalRows.toLocaleString('fr-FR') }} lignes</span>
+              @if (stats.overriddenRows > 0) {
+                <span class="stat-overridden">
+                  ({{ stats.overriddenRows.toLocaleString('fr-FR') }} remplacées)
+                </span>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+
+    <footer class="drawer-footer">
+      <label class="btn btn-primary file-trigger">
+        + Ajouter des exports
+        <input
+          type="file"
+          accept=".xlsm,.xlsx"
+          multiple
+          class="visually-hidden"
+          (change)="onAddFiles($event)"
+        />
+      </label>
+      <button type="button" class="btn btn-danger-outline" (click)="onClearAll()">
+        Tout vider
+      </button>
+    </footer>
+  </aside>
+}
