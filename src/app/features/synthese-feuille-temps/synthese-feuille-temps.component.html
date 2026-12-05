@@ -40,24 +40,47 @@
         (input)="onSearchInput($event)"
       />
     </div>
-
-    <div class="tree-actions">
-      <button type="button" class="btn" (click)="expandAll()">Tout déplier</button>
-      <button type="button" class="btn" (click)="collapseAll()">Tout replier</button>
-    </div>
   </div>
 
   <div class="table-card">
     @if (visibleRows().length === 0) {
       <div class="empty-state">Aucune donnée ne correspond aux filtres sélectionnés.</div>
     } @else {
-      <div class="table-scroll">
+      <div class="table-scroll" #tableScroll (scroll)="onTableScroll($event)">
         <table class="data-table">
           <thead>
             <tr>
               <th class="sticky-col-label">
-                Unité &rsaquo; Activité racine &rsaquo; Parent &rsaquo; Contribution &rsaquo;
-                Tâche &rsaquo; Ressource
+                <div class="level-breadcrumb" role="group" aria-label="Niveau de dépliement">
+                  @for (lvl of hierarchyLevels; track lvl.level; let last = $last) {
+                    <button
+                      type="button"
+                      class="level-btn"
+                      [class.level-btn-active]="!isCustomExpanded() && lvl.depth <= targetDepth()"
+                      [class.level-btn-target]="!isCustomExpanded() && lvl.depth === targetDepth()"
+                      [attr.aria-pressed]="!isCustomExpanded() && lvl.depth === targetDepth()"
+                      [title]="'Afficher jusqu\'au niveau ' + lvl.label"
+                      (click)="setTargetDepth(lvl.depth)"
+                    >
+                      {{ lvl.label }}
+                    </button>
+                    @if (!last) {
+                      <span class="level-sep" aria-hidden="true">&rsaquo;</span>
+                    }
+                  }
+                  @if (pendingDepth() !== null) {
+                    <span
+                      class="level-spinner"
+                      role="status"
+                      aria-label="Mise à jour de l'arborescence"
+                    ></span>
+                  }
+                  @if (isCustomExpanded()) {
+                    <span class="custom-badge" title="Dépliement ajusté manuellement">
+                      Personnalisé
+                    </span>
+                  }
+                </div>
               </th>
               <th class="sticky-col-total num">Total général</th>
               @for (col of result().dateColumns; track col.tri) {
@@ -67,7 +90,15 @@
           </thead>
 
           <tbody>
-            @for (row of visibleRows(); track row.node.id) {
+            @if (topSpacerHeight() > 0) {
+              <tr class="virtual-spacer" aria-hidden="true">
+                <td
+                  [attr.colspan]="2 + result().dateColumns.length"
+                  [style.height.px]="topSpacerHeight()"
+                ></td>
+              </tr>
+            }
+            @for (row of renderedRows(); track row.node.id) {
               <tr [class]="'depth-' + row.node.depth">
                 <td
                   class="sticky-col-label tree-cell"
@@ -78,7 +109,7 @@
                       type="button"
                       class="toggle-btn"
                       [attr.aria-expanded]="row.isExpanded"
-                      (click)="toggleNode(row.node.id)"
+                      (click)="toggleNode(row.node)"
                     >
                       {{ row.isExpanded ? '▾' : '▸' }}
                     </button>
@@ -99,6 +130,14 @@
                     {{ formatDays(row.node.valuesByTri[col.tri]) }}
                   </td>
                 }
+              </tr>
+            }
+            @if (bottomSpacerHeight() > 0) {
+              <tr class="virtual-spacer" aria-hidden="true">
+                <td
+                  [attr.colspan]="2 + result().dateColumns.length"
+                  [style.height.px]="bottomSpacerHeight()"
+                ></td>
               </tr>
             }
           </tbody>

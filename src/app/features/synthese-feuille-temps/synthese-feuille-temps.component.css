@@ -8,10 +8,99 @@
   flex: 1 1 220px;
 }
 
-.tree-actions {
+.level-breadcrumb {
   display: flex;
-  gap: 0.5rem;
-  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.level-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.12rem 0.35rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: 1.25;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.level-btn:hover {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+}
+
+.level-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.level-btn-active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: 600;
+}
+
+.level-btn-target {
+  border-color: var(--color-primary);
+}
+
+.level-sep {
+  color: var(--color-text-subtle);
+  font-weight: 400;
+  user-select: none;
+}
+
+.custom-badge {
+  margin-left: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-primary);
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.level-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-left: 0.35rem;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: sft-spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes sft-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.data-table tbody tr:not(.virtual-spacer) td {
+  height: 33px;
+}
+
+.data-table tbody tr.virtual-spacer td,
+.data-table tbody tr.virtual-spacer:hover td {
+  padding: 0;
+  border: none;
+  background: transparent;
+  pointer-events: none;
 }
 
 .sticky-col-label {
