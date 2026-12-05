@@ -9,8 +9,8 @@ const LEVEL_LABELS: Record<FeuilleTempsLevel, string> = {
   activiteRacine: 'Activité racine',
   parentDirect: 'Parent direct',
   contribution: 'Contribution',
-  ressource: 'Ressource',
   tache: 'Tâche',
+  ressource: 'Ressource',
 };
 
 interface FlattenedRow {

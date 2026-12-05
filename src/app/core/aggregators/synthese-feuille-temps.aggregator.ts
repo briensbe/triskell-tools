@@ -26,8 +26,8 @@ const LEVELS: FeuilleTempsLevel[] = [
   'activiteRacine',
   'parentDirect',
   'contribution',
-  'ressource',
   'tache',
+  'ressource',
 ];
 
 function labelOrEmpty(value: string): string {
@@ -132,8 +132,8 @@ export function buildFeuilleTemps(
       labelOrEmpty(entry.activiteRacine),
       labelOrEmpty(entry.libelleParentDirect),
       labelOrEmpty(entry.libelleContribution),
-      labelOrEmpty(entry.ressource),
       labelOrEmpty(entry.tache),
+      labelOrEmpty(entry.ressource),
     ];
 
     let currentMap = rootsMap;

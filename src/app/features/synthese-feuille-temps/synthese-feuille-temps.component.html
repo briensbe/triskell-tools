@@ -35,7 +35,7 @@
       <input
         id="sft-search"
         type="search"
-        placeholder="Activité, parent, ressource, tâche…"
+        placeholder="Activité, parent, tâche, ressource…"
         [value]="searchFilter()"
         (input)="onSearchInput($event)"
       />
@@ -57,7 +57,7 @@
             <tr>
               <th class="sticky-col-label">
                 Unité &rsaquo; Activité racine &rsaquo; Parent &rsaquo; Contribution &rsaquo;
-                Ressource &rsaquo; Tâche
+                Tâche &rsaquo; Ressource
               </th>
               <th class="sticky-col-total num">Total général</th>
               @for (col of result().dateColumns; track col.tri) {

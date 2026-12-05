@@ -3,8 +3,8 @@ export type FeuilleTempsLevel =
   | 'activiteRacine'
   | 'parentDirect'
   | 'contribution'
-  | 'ressource'
-  | 'tache';
+  | 'tache'
+  | 'ressource';
 
 export interface FeuilleTempsDateColumn {
   tri: string;

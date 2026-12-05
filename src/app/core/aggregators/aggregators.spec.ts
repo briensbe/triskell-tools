@@ -117,14 +117,24 @@ describe('Agrégateurs V1', () => {
         '20260106',
         '20260203',
       ]);
-      // Vérifie la profondeur de 0 (unite) à 5 (tache)
+      // Vérifie la profondeur de 0 (unite) à 5 (ressource), avec tache avant ressource
+      const expectedLevels = [
+        'unite',
+        'activiteRacine',
+        'parentDirect',
+        'contribution',
+        'tache',
+        'ressource',
+      ];
       let current = res.roots[0];
       for (let d = 0; d < 5; d++) {
         expect(current.depth).toBe(d);
+        expect(current.level).toBe(expectedLevels[d]);
         expect(current.children.length).toBeGreaterThan(0);
         current = current.children[0];
       }
-      expect(current.level).toBe('tache');
+      expect(current.depth).toBe(5);
+      expect(current.level).toBe('ressource');
     });
 
     it('filtre par statut consolidé et par mois', () => {
