@@ -128,12 +128,16 @@
         <h2>Mix d'activité global</h2>
       </div>
       <div class="chart-card-body">
-        <app-chart-canvas
-          [config]="activityMixChart()"
-          [height]="290"
-          ariaLabel="Répartition globale par type d'activité"
-          ariaDetailsId="dash-activity-mix-table"
-        />
+        @if (activityMixTotal() <= 0) {
+          <div class="empty-state">Aucune donnée sur ce périmètre.</div>
+        } @else {
+          <app-chart-canvas
+            [config]="activityMixChart()"
+            [height]="290"
+            ariaLabel="Répartition globale par type d'activité"
+            ariaDetailsId="dash-activity-mix-table"
+          />
+        }
       </div>
       <app-chart-data-table
         detailsId="dash-activity-mix-table"

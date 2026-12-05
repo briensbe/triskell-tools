@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ChartConfiguration } from 'chart.js';
+import { ChartConfiguration, LegendItem } from 'chart.js';
 import { buildDashboardAnalytics } from '../../core/aggregators';
 import { TopConsumersDimension } from '../../core/models';
 import { TimesheetStore } from '../../core/state/timesheet.store';
@@ -11,6 +11,10 @@ import {
   formatEtp,
 } from '../../core/utils/format.utils';
 import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+import {
+  createDoughnutLabelsPlugin,
+  formatSharePct,
+} from '../../shared/chart-canvas/doughnut-labels.plugin';
 import { ChartDataTableComponent } from '../../shared/chart-data-table/chart-data-table.component';
 import {
   buildActivityMixTable,
@@ -93,6 +97,17 @@ export class DashboardComponent {
     };
   });
 
+  protected readonly activityMixTotal = computed(() => {
+    const m = this.analytics().activityMix;
+    return (
+      m.lot +
+      m.evolution +
+      m.maintenance +
+      m.recurrente +
+      (this.excludeNonProductive() ? 0 : m.nonProductive)
+    );
+  });
+
   protected readonly activityMixChart = computed<ChartConfiguration>(() => {
     const m = this.analytics().activityMix;
     const labels = [
@@ -118,17 +133,83 @@ export class DashboardComponent {
           {
             data,
             backgroundColor,
-            borderWidth: 1,
+            borderColor: '#ffffff',
+            borderWidth: 2,
+            hoverOffset: 6,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        cutout: '56%',
         plugins: {
-          legend: { position: 'right' },
+          legend: {
+            position: 'right',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              boxWidth: 10,
+              boxHeight: 10,
+              padding: 14,
+              color: '#162032',
+              font: { size: 12 },
+              generateLabels: (chart): LegendItem[] => {
+                const ds = chart.data.datasets[0];
+                const rawValues = ds?.data ?? [];
+                const colors = Array.isArray(ds?.backgroundColor)
+                  ? ds.backgroundColor
+                  : [];
+                const chartLabels = chart.data.labels ?? [];
+
+                let visibleTotal = 0;
+                for (let i = 0; i < rawValues.length; i++) {
+                  const val = Number(rawValues[i] ?? 0);
+                  if (chart.getDataVisibility(i) && val > 0) {
+                    visibleTotal += val;
+                  }
+                }
+
+                return chartLabels.map((lbl, i): LegendItem => {
+                  const val = Number(rawValues[i] ?? 0);
+                  const visible = chart.getDataVisibility(i);
+                  const pctText =
+                    visible && visibleTotal > 0
+                      ? formatSharePct(val, visibleTotal)
+                      : '—';
+                  const color =
+                    typeof colors[i] === 'string' ? colors[i] : '#64748b';
+                  return {
+                    text: `${String(lbl)} — ${pctText} (${formatDaysFixed(val)} j)`,
+                    fillStyle: color,
+                    strokeStyle: '#ffffff',
+                    lineWidth: 1,
+                    hidden: !visible,
+                    index: i,
+                  };
+                });
+              },
+            },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const val = Number(ctx.parsed ?? 0);
+                const rawValues = ctx.dataset.data ?? [];
+                let visibleTotal = 0;
+                for (let i = 0; i < rawValues.length; i++) {
+                  const itemVal = Number(rawValues[i] ?? 0);
+                  if (ctx.chart.getDataVisibility(i) && itemVal > 0) {
+                    visibleTotal += itemVal;
+                  }
+                }
+                return ` ${ctx.label} : ${formatDaysFixed(val)} j (${formatSharePct(val, visibleTotal)})`;
+              },
+            },
+          },
         },
       },
+      plugins: [createDoughnutLabelsPlugin()],
     };
   });
 
