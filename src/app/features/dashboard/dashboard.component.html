@@ -97,8 +97,16 @@
           [config]="monthlyActivityChart()"
           [height]="290"
           ariaLabel="Évolution mensuelle empilée par type d'activité"
+          ariaDetailsId="dash-monthly-activity-table"
         />
       </div>
+      <app-chart-data-table
+        detailsId="dash-monthly-activity-table"
+        caption="Évolution mensuelle par type d'activité (en jours)"
+        [columns]="monthlyActivityTable().columns"
+        [rows]="monthlyActivityTable().rows"
+        [footerRow]="monthlyActivityTable().footerRow"
+      />
     </article>
 
     <article class="chart-card">
@@ -110,8 +118,16 @@
           [config]="activityMixChart()"
           [height]="290"
           ariaLabel="Répartition globale par type d'activité"
+          ariaDetailsId="dash-activity-mix-table"
         />
       </div>
+      <app-chart-data-table
+        detailsId="dash-activity-mix-table"
+        caption="Mix d'activité global (jours et parts)"
+        [columns]="activityMixTable().columns"
+        [rows]="activityMixTable().rows"
+        [footerRow]="activityMixTable().footerRow"
+      />
     </article>
 
     <article class="chart-card">
@@ -144,9 +160,17 @@
             [config]="topConsumersChart()"
             [height]="300"
             ariaLabel="Top 10 des activités ou chantiers les plus consommateurs"
+            ariaDetailsId="dash-top-consumers-table"
           />
         }
       </div>
+      <app-chart-data-table
+        detailsId="dash-top-consumers-table"
+        caption="Top 10 consommateurs hors absences (jours et parts)"
+        [columns]="topConsumersTable().columns"
+        [rows]="topConsumersTable().rows"
+        [footerRow]="topConsumersTable().footerRow"
+      />
     </article>
 
     <article class="chart-card">
@@ -158,8 +182,16 @@
           [config]="internalExternalChart()"
           [height]="300"
           ariaLabel="Répartition mensuelle des jours saisis Interne versus Externe"
+          ariaDetailsId="dash-internal-external-table"
         />
       </div>
+      <app-chart-data-table
+        detailsId="dash-internal-external-table"
+        caption="Répartition mensuelle Interne vs Externe (en jours)"
+        [columns]="internalExternalTable().columns"
+        [rows]="internalExternalTable().rows"
+        [footerRow]="internalExternalTable().footerRow"
+      />
     </article>
   </div>
 

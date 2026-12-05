@@ -1,0 +1,103 @@
+<details class="chart-table-details" [id]="detailsId()" [attr.open]="defaultOpen() ? '' : null">
+  <summary class="chart-table-summary">
+    <span class="summary-left">
+      <svg class="summary-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect
+          x="1.75"
+          y="2.5"
+          width="12.5"
+          height="11"
+          rx="1.5"
+          stroke="currentColor"
+          stroke-width="1.4"
+        />
+        <path
+          d="M1.75 6.25H14.25M6.25 6.25V13.5"
+          stroke="currentColor"
+          stroke-width="1.4"
+        />
+      </svg>
+      <span>{{ summaryLabel() }}</span>
+      <span class="summary-count">{{ rows().length }} ligne(s)</span>
+    </span>
+    <svg class="summary-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M4.25 6.25L8 10L11.75 6.25"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </summary>
+
+  <div class="chart-table-panel">
+    @if (rows().length === 0) {
+      <p class="chart-table-empty">Aucune donnée à afficher dans le tableau.</p>
+    } @else {
+      <div
+        class="chart-table-region"
+        tabindex="0"
+        role="region"
+        [attr.aria-labelledby]="captionId()"
+      >
+        <table class="data-table chart-data-table">
+          <caption class="visually-hidden" [id]="captionId()">
+            {{ caption() }}
+          </caption>
+          <thead>
+            <tr>
+              @for (col of columns(); track col.key) {
+                <th
+                  scope="col"
+                  [class.num]="col.align === 'right'"
+                  [class.sticky-col]="col.isRowHeader"
+                >
+                  {{ col.label }}
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr>
+                @for (col of columns(); track col.key) {
+                  @if (col.isRowHeader) {
+                    <th scope="row" class="row-header-cell">
+                      {{ row.cells[col.key] }}
+                    </th>
+                  } @else {
+                    <td
+                      [class.num]="col.align === 'right'"
+                      [class.total-col]="col.isTotal"
+                      [class.num-muted]="row.cells[col.key] === '—'"
+                    >
+                      {{ row.cells[col.key] }}
+                    </td>
+                  }
+                }
+              </tr>
+            }
+          </tbody>
+          @if (footerRow(); as footer) {
+            <tfoot>
+              <tr class="total-row">
+                @for (col of columns(); track col.key) {
+                  @if (col.isRowHeader) {
+                    <th scope="row" class="row-header-cell footer-row-header">
+                      {{ footer.cells[col.key] }}
+                    </th>
+                  } @else {
+                    <td [class.num]="col.align === 'right'">
+                      {{ footer.cells[col.key] }}
+                    </td>
+                  }
+                }
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
+    }
+  </div>
+</details>

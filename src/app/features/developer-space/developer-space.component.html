@@ -188,8 +188,16 @@
           [config]="monthlyMixChart()"
           [height]="290"
           ariaLabel="Évolution mensuelle personnelle par type d'activité"
+          ariaDetailsId="dev-monthly-mix-table"
         />
       </div>
+      <app-chart-data-table
+        detailsId="dev-monthly-mix-table"
+        caption="Mon évolution mensuelle par type d'activité (en jours)"
+        [columns]="monthlyMixTable().columns"
+        [rows]="monthlyMixTable().rows"
+        [footerRow]="monthlyMixTable().footerRow"
+      />
     </article>
 
     <article class="panel-card">

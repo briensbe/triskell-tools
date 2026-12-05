@@ -45,6 +45,7 @@ export class ChartCanvasComponent {
   readonly config = input.required<ChartConfiguration>();
   readonly height = input<number>(280);
   readonly ariaLabel = input<string>('Graphique analytique');
+  readonly ariaDetailsId = input<string | null>(null);
 
   private chartInstance: Chart | null = null;
 

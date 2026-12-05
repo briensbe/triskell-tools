@@ -11,6 +11,13 @@ import {
   formatEtp,
 } from '../../core/utils/format.utils';
 import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+import { ChartDataTableComponent } from '../../shared/chart-data-table/chart-data-table.component';
+import {
+  buildActivityMixTable,
+  buildInternalExternalTable,
+  buildMonthlyCategoryTable,
+  buildTopConsumersTable,
+} from '../../shared/chart-data-table/chart-table.builders';
 
 function truncateLabel(text: string, maxLen = 36): string {
   return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
@@ -19,7 +26,7 @@ function truncateLabel(text: string, maxLen = 36): string {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [ChartCanvasComponent],
+  imports: [ChartCanvasComponent, ChartDataTableComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -191,6 +198,25 @@ export class DashboardComponent {
       },
     };
   });
+
+  protected readonly monthlyActivityTable = computed(() =>
+    buildMonthlyCategoryTable(this.analytics().monthlyByCategory)
+  );
+
+  protected readonly activityMixTable = computed(() =>
+    buildActivityMixTable(this.analytics().activityMix)
+  );
+
+  protected readonly topConsumersTable = computed(() =>
+    buildTopConsumersTable(
+      this.analytics().topConsumers,
+      this.topDimension() === 'activiteRacine' ? 'Activité racine' : 'Chantier'
+    )
+  );
+
+  protected readonly internalExternalTable = computed(() =>
+    buildInternalExternalTable(this.analytics().monthlyInternalExternal)
+  );
 
   protected onMoisChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;

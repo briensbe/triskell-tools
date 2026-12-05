@@ -23,6 +23,7 @@
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .chart-card-header {

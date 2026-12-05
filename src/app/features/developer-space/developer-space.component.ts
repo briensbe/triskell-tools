@@ -10,6 +10,8 @@ import {
   formatDaysFixed,
 } from '../../core/utils/format.utils';
 import { ChartCanvasComponent } from '../../shared/chart-canvas/chart-canvas.component';
+import { ChartDataTableComponent } from '../../shared/chart-data-table/chart-data-table.component';
+import { buildMonthlyCategoryTable } from '../../shared/chart-data-table/chart-table.builders';
 import { SearchableSelectComponent } from '../../shared/searchable-select/searchable-select.component';
 
 const STORAGE_KEY = 'triskell-tools:selected-resource';
@@ -33,7 +35,7 @@ function writeStoredResource(value: string): void {
 @Component({
   selector: 'app-developer-space',
   standalone: true,
-  imports: [ChartCanvasComponent, SearchableSelectComponent],
+  imports: [ChartCanvasComponent, ChartDataTableComponent, SearchableSelectComponent],
   templateUrl: './developer-space.component.html',
   styleUrl: './developer-space.component.css',
 })
@@ -131,6 +133,10 @@ export class DeveloperSpaceComponent {
       },
     };
   });
+
+  protected readonly monthlyMixTable = computed(() =>
+    buildMonthlyCategoryTable(this.workspace().monthlyByCategory)
+  );
 
   protected onResourceChange(value: string): void {
     this.selectedResource.set(value);
