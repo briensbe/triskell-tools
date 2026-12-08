@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TimesheetStore } from './core/state/timesheet.store';
 import { ImportDropzoneComponent } from './features/import/import-dropzone.component';
 import { SourcesPanelComponent } from './features/sources-panel/sources-panel.component';
@@ -20,6 +20,7 @@ import { SourcesPanelComponent } from './features/sources-panel/sources-panel.co
 export class App implements OnInit {
   protected readonly store = inject(TimesheetStore);
   protected readonly sourcesPanelOpen = signal(false);
+  private readonly router = inject(Router);
 
   ngOnInit(): void {
     void this.store.restoreFromCache();
@@ -39,6 +40,17 @@ export class App implements OnInit {
     if (Number.isFinite(value)) {
       this.store.setActiveYear(value);
     }
+  }
+
+  protected onUnitChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const unit = value === 'ALL' ? '' : value;
+    this.store.setActiveUnit(unit);
+    void this.router.navigate([], {
+      queryParams: { unite: unit || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected openSourcesPanel(): void {

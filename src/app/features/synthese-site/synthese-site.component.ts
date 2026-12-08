@@ -21,7 +21,7 @@ export class SyntheseSiteComponent {
   protected readonly formatDays = formatDays;
 
   protected readonly result = computed(() =>
-    buildSyntheseSite(this.store.entries(), {
+    buildSyntheseSite(this.store.scopedEntries(), {
       search: this.search(),
       parentTypes: this.selectedTypes(),
     })

@@ -98,6 +98,44 @@
   outline: none;
 }
 
+.unit-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.45rem 0.15rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.unit-selector-label {
+  white-space: nowrap;
+}
+
+.unit-select {
+  max-width: min(320px, 55vw);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding-right: 0.25rem;
+}
+
+.unit-select:focus {
+  outline: none;
+}
+
+.unit-scope-note {
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  max-width: 190px;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;

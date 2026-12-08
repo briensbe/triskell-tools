@@ -95,7 +95,7 @@ export class SyntheseFeuilleTempsComponent implements OnDestroy {
   protected readonly formatDays = formatDays;
 
   protected readonly result = computed(() =>
-    buildFeuilleTemps(this.store.entries(), {
+    buildFeuilleTemps(this.store.scopedEntries(), {
       statut: this.statutFilter(),
       mois: this.moisFilter(),
       search: this.searchFilter(),
@@ -187,7 +187,7 @@ export class SyntheseFeuilleTempsComponent implements OnDestroy {
     };
 
     if (
-      this.store.entries().length > ASYNC_EXPAND_ENTRIES_THRESHOLD &&
+      this.store.scopedEntries().length > ASYNC_EXPAND_ENTRIES_THRESHOLD &&
       typeof requestAnimationFrame === 'function'
     ) {
       this.pendingDepth.set(depth);

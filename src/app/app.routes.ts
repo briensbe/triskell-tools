@@ -11,6 +11,14 @@ export const routes: Routes = [
     title: 'Dashboard Pilotage — Triskell Tools',
   },
   {
+    path: 'mon-service',
+    loadComponent: () =>
+      import('./features/service-team/service-team.component').then(
+        (m) => m.ServiceTeamComponent
+      ),
+    title: 'Mon Service — Triskell Tools',
+  },
+  {
     path: 'mon-espace',
     loadComponent: () =>
       import('./features/developer-space/developer-space.component').then(

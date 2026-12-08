@@ -88,6 +88,7 @@ describe('SyntheseFeuilleTempsComponent', () => {
           provide: TimesheetStore,
           useValue: {
             entries: entriesSignal.asReadonly(),
+            scopedEntries: entriesSignal.asReadonly(),
           },
         },
       ],

@@ -51,7 +51,7 @@ export class DashboardComponent {
   protected readonly formatEtp = formatEtp;
 
   protected readonly analytics = computed(() =>
-    buildDashboardAnalytics(this.store.entries(), {
+    buildDashboardAnalytics(this.store.scopedEntries(), {
       mois: this.moisFilter(),
       site: this.siteFilter(),
       typeRessource: this.typeFilter(),

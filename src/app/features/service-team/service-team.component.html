@@ -1,0 +1,117 @@
+<section class="service-team">
+  @if (result(); as result) {
+    <header class="service-heading">
+      <div>
+        <h1>Mon Service</h1>
+        <p>{{ result.unit }}</p>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Ressources de l'équipe</span>
+        <strong class="kpi-value">{{ result.kpis.teamSize }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Jours saisis</span>
+        <strong class="kpi-value">{{ formatDaysFixed(result.kpis.totalDays) }} j</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Part Build</span>
+        <strong class="kpi-value">{{ result.kpis.buildSharePct }} %</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Part Externe</span>
+        <strong class="kpi-value">{{ result.kpis.externalSharePct }} %</strong>
+      </article>
+      <article class="kpi-card" [class.kpi-card-alert]="result.kpis.totalAnomalyAlerts > 0">
+        <span class="kpi-label">Ressources avec alertes</span>
+        <strong class="kpi-value">{{ result.kpis.totalAnomalyAlerts }}</strong>
+      </article>
+    </div>
+
+    <div class="filters-bar">
+      <div class="filter-field">
+        <label for="service-search">Rechercher une ressource</label>
+        <input
+          id="service-search"
+          type="search"
+          placeholder="Nom de ressource…"
+          [value]="search()"
+          (input)="onSearchChange($event)"
+        />
+      </div>
+      <div class="result-count">
+        {{ rows().length }} / {{ result.kpis.teamSize }} ressource(s)
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll service-table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th><button (click)="sortBy('ressource')">Ressource{{ sortIndicator('ressource') }}</button></th>
+              <th><button (click)="sortBy('typeRessource')">Type{{ sortIndicator('typeRessource') }}</button></th>
+              <th><button (click)="sortBy('siteRessource')">Site{{ sortIndicator('siteRessource') }}</button></th>
+              @for (month of months; track month) {
+                <th class="num">
+                  <button (click)="sortMonth(month)">
+                    {{ monthShortLabels[month] }}{{ monthSortIndicator(month) }}
+                  </button>
+                </th>
+              }
+              <th class="num"><button (click)="sortBy('totalDays')">Total{{ sortIndicator('totalDays') }}</button></th>
+              <th class="num"><button (click)="sortBy('incompleteDaysCount')">Jours incomplets{{ sortIndicator('incompleteDaysCount') }}</button></th>
+              <th class="num"><button (click)="sortBy('unconsolidatedDaysCount')">Jours non consolidés{{ sortIndicator('unconsolidatedDaysCount') }}</button></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr>
+                <td>{{ row.ressource }}</td>
+                <td>{{ row.typeRessource }}</td>
+                <td>{{ row.siteRessource }}</td>
+                @for (days of row.daysByMonth; track $index) {
+                  <td class="num">{{ formatDaysFixed(days) }}</td>
+                }
+                <td class="num total-col">{{ formatDaysFixed(row.totalDays) }}</td>
+                <td class="num">
+                  @if (row.incompleteDaysCount > 0) {
+                    <span class="badge badge-alert">{{ row.incompleteDaysCount }}</span>
+                  } @else {
+                    <span class="badge badge-ok">Complet</span>
+                  }
+                </td>
+                <td class="num">
+                  @if (row.unconsolidatedDaysCount > 0) {
+                    <span class="badge badge-alert">{{ row.unconsolidatedDaysCount }}</span>
+                  } @else {
+                    <span class="badge badge-ok">0</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-state" colspan="18">Aucune ressource ne correspond à la recherche.</td></tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="3">Total équipe</td>
+              @for (days of teamTotals().daysByMonth; track $index) {
+                <td class="num">{{ formatDaysFixed(days) }}</td>
+              }
+              <td class="num">{{ formatDaysFixed(teamTotals().totalDays) }}</td>
+              <td class="num">{{ teamTotals().incompleteDaysCount }}</td>
+              <td class="num">{{ teamTotals().unconsolidatedDaysCount }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <div class="empty-state service-empty-state">
+      Choisissez une unité dans l’en-tête pour afficher son équipe et ses indicateurs.
+    </div>
+  }
+</section>

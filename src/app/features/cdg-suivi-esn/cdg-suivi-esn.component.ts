@@ -30,7 +30,7 @@ export class CdgSuiviEsnComponent {
   protected readonly formatEtp = formatEtp;
 
   protected readonly result = computed(() =>
-    buildCdgSuiviEsn(this.store.entries(), {
+    buildCdgSuiviEsn(this.store.scopedEntries(), {
       typeRessource: this.typeRessource(),
       ressource: this.ressource(),
       activiteRacine: this.activiteRacine(),

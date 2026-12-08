@@ -28,6 +28,22 @@
           <span class="meta-pill meta-pill-year">Année {{ year }}</span>
         }
 
+        <label class="unit-selector">
+          <span class="unit-selector-label">Unité</span>
+          <select
+            class="unit-select"
+            aria-label="Périmètre unité"
+            [value]="store.activeUnit() || 'ALL'"
+            (change)="onUnitChange($event)"
+          >
+            <option value="ALL">Toutes les unités</option>
+            @for (unit of store.availableUnits(); track unit) {
+              <option [value]="unit">{{ unit }}</option>
+            }
+          </select>
+        </label>
+        <span class="unit-scope-note">Filtre de lecture — pas un contrôle d'accès</span>
+
         @if (store.metadata(); as meta) {
           <div class="meta-pills">
             <span class="meta-pill">{{ meta.minDate }} &rarr; {{ meta.maxDate }}</span>
@@ -58,6 +74,9 @@
     <nav class="tabs-bar" aria-label="Navigation principale">
       <a routerLink="/dashboard" routerLinkActive="tab-active" class="tab-link">
         Dashboard Pilotage
+      </a>
+      <a routerLink="/mon-service" routerLinkActive="tab-active" class="tab-link">
+        Mon Service
       </a>
       <a routerLink="/mon-espace" routerLinkActive="tab-active" class="tab-link">
         Mon Espace

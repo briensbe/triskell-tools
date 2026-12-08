@@ -20,7 +20,7 @@ export class SyntheseRessourceComponent {
   protected readonly formatDays = formatDays;
 
   protected readonly result = computed(() =>
-    buildSyntheseRessource(this.store.entries(), {
+    buildSyntheseRessource(this.store.scopedEntries(), {
       search: this.search(),
       typeRessource: this.typeRessource(),
       site: this.site(),

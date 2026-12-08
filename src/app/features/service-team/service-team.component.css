@@ -1,0 +1,46 @@
+.service-team {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.service-heading h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.service-heading p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.service-table-scroll {
+  max-height: calc(100vh - 350px);
+}
+
+.data-table th button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge-alert {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.badge-ok {
+  background: #e2f4e8;
+  color: #17643a;
+}
+
+.service-empty-state {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}

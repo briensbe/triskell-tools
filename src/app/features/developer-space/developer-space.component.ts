@@ -56,7 +56,7 @@ export class DeveloperSpaceComponent {
 
   private readonly allResources = computed(() => {
     const set = new Set<string>();
-    for (const e of this.store.entries()) {
+    for (const e of this.store.scopedEntries()) {
       if (e.ressource) set.add(e.ressource);
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -79,11 +79,13 @@ export class DeveloperSpaceComponent {
         this.calendarYear.set(meta.years[meta.years.length - 1]);
       }
 
-      if (!meta) return;
-      if (meta.months.length > 0) {
-        this.calendarMonth.set(meta.months[meta.months.length - 1]);
+      const months = [
+        ...new Set(this.store.scopedEntries().map((entry) => entry.mois)),
+      ].sort((a, b) => a - b);
+      if (months.length > 0) {
+        this.calendarMonth.set(months[months.length - 1]);
         const selectedMois = this.moisFilter();
-        if (selectedMois !== null && !meta.months.includes(selectedMois)) {
+        if (selectedMois !== null && !months.includes(selectedMois)) {
           this.moisFilter.set(null);
         }
       }
@@ -91,7 +93,7 @@ export class DeveloperSpaceComponent {
   }
 
   protected readonly workspace = computed(() =>
-    buildDeveloperWorkspace(this.store.entries(), {
+    buildDeveloperWorkspace(this.store.scopedEntries(), {
       ressource: this.activeResource(),
       mois: this.moisFilter(),
       calendarYear: this.calendarYear(),

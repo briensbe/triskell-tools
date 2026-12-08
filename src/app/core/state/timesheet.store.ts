@@ -16,12 +16,41 @@ function generateSourceId(): string {
   return `src-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const UNIT_STORAGE_KEY = 'triskell-tools:active-unit';
+
+/** Le paramètre d'URL `unite` est prioritaire sur la valeur mémorisée. */
+function readInitialUnit(): string {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('unite');
+    if (fromUrl) {
+      writeStoredUnit(fromUrl);
+      return fromUrl;
+    }
+  } catch {
+    // URL illisible : on retombe sur le stockage local
+  }
+  try {
+    return localStorage.getItem(UNIT_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredUnit(unit: string): void {
+  try {
+    localStorage.setItem(UNIT_STORAGE_KEY, unit);
+  } catch {
+    // Dégradation gracieuse si localStorage est bloqué
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class TimesheetStore {
   private readonly cache = inject(TimesheetCacheService);
 
   private readonly _sources = signal<ImportedSource[]>([]);
   private readonly _activeYear = signal<number | null>(null);
+  private readonly _unit = signal<string>(readInitialUnit());
   private readonly _loading = signal<boolean>(false);
   private readonly _restoring = signal<boolean>(true);
   private readonly _error = signal<string | null>(null);
@@ -63,6 +92,28 @@ export class TimesheetStore {
     return all.filter((entry) => entry.annee === year);
   });
 
+  /** Unités distinctes présentes dans l'année active (hors vide). */
+  readonly availableUnits = computed(() => {
+    const units = new Set<string>();
+    for (const entry of this.entries()) {
+      if (entry.unite) units.add(entry.unite);
+    }
+    return [...units].sort((a, b) => a.localeCompare(b, 'fr'));
+  });
+
+  /** Unité active ; '' = toutes les unités (aussi si l'unité demandée est absente des données). */
+  readonly activeUnit = computed(() => {
+    const wanted = this._unit();
+    return wanted && this.availableUnits().includes(wanted) ? wanted : '';
+  });
+
+  /** Lignes de l'année active restreintes à l'unité active : source unique des vues. */
+  readonly scopedEntries = computed(() => {
+    const unit = this.activeUnit();
+    const all = this.entries();
+    return unit ? all.filter((entry) => entry.unite === unit) : all;
+  });
+
   /** Métadonnées consolidées pour l'année active. */
   readonly metadata = computed<DatasetMetadata | null>(() => {
     const sources = this._sources();
@@ -82,6 +133,11 @@ export class TimesheetStore {
     if (!meta) return null;
     return { metadata: meta, entries: this.entries() };
   });
+
+  setActiveUnit(unit: string): void {
+    this._unit.set(unit);
+    writeStoredUnit(unit);
+  }
 
   setActiveYear(year: number): void {
     if (this.availableYears().includes(year)) {

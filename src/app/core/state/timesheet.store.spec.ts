@@ -202,3 +202,123 @@ describe('TimesheetStore (multi-sources & multi-années)', () => {
     expect(store.sources()).toHaveLength(1);
   });
 });
+
+describe('TimesheetStore (périmètre unité)', () => {
+  const cacheStub = {
+    loadSources: vi.fn().mockResolvedValue([]),
+    saveSource: vi.fn().mockResolvedValue(true),
+    deleteSource: vi.fn().mockResolvedValue(undefined),
+    clearSources: vi.fn().mockResolvedValue(undefined),
+  };
+
+  function createStore(): TimesheetStore {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        TimesheetStore,
+        { provide: TimesheetCacheService, useValue: cacheStub },
+      ],
+    });
+    return TestBed.inject(TimesheetStore);
+  }
+
+  async function loadTwoUnits(store: TimesheetStore): Promise<void> {
+    await store.addFiles([
+      createWorkbookFile({
+        fileName: 'a.xlsm',
+        annee: 2026,
+        mois: 1,
+        tache: 'TA',
+        coreModifiedIso: '2026-02-01T10:00:00Z',
+        unite: 'Unité B',
+      }),
+      createWorkbookFile({
+        fileName: 'b.xlsm',
+        annee: 2026,
+        mois: 2,
+        tache: 'TB',
+        coreModifiedIso: '2026-03-01T10:00:00Z',
+        unite: 'Unité A',
+      }),
+    ]);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('liste les unités triées et filtre les entrées sur l unité active', async () => {
+    const store = createStore();
+    await loadTwoUnits(store);
+
+    expect(store.availableUnits()).toEqual(['Unité A', 'Unité B']);
+    expect(store.activeUnit()).toBe('');
+    expect(store.scopedEntries()).toHaveLength(2);
+    expect(store.scopedEntries()).toEqual(store.entries());
+
+    store.setActiveUnit('Unité B');
+    expect(store.scopedEntries().map((e) => e.tache)).toEqual(['TA']);
+    expect(localStorage.getItem('triskell-tools:active-unit')).toBe('Unité B');
+  });
+
+  it('retombe sur toutes les unités si l unité est inconnue', async () => {
+    const store = createStore();
+    await loadTwoUnits(store);
+
+    store.setActiveUnit('Inconnue');
+    expect(store.activeUnit()).toBe('');
+    expect(store.scopedEntries()).toHaveLength(2);
+  });
+
+  it('retombe sur toutes les unités si l unité mémorisée est absente de l année active', async () => {
+    const store = createStore();
+    await loadTwoUnits(store);
+    await store.addFiles([
+      createWorkbookFile({
+        fileName: '2025.xlsm',
+        annee: 2025,
+        mois: 1,
+        tache: 'T2025',
+        coreModifiedIso: '2025-02-01T10:00:00Z',
+        unite: 'Unité C',
+      }),
+    ]);
+
+    store.setActiveUnit('Unité A');
+    store.setActiveYear(2025);
+
+    expect(store.activeUnit()).toBe('');
+    expect(store.scopedEntries().map((entry) => entry.tache)).toEqual(['T2025']);
+  });
+
+  it('restaure l unité mémorisée, le paramètre d URL étant prioritaire', async () => {
+    localStorage.setItem('triskell-tools:active-unit', 'Unité A');
+    let store = createStore();
+    await loadTwoUnits(store);
+    expect(store.activeUnit()).toBe('Unité A');
+
+    window.history.replaceState(null, '', '/?unite=Unit%C3%A9%20B');
+    store = createStore();
+    await loadTwoUnits(store);
+    expect(store.activeUnit()).toBe('Unité B');
+  });
+
+  it('fonctionne sans localStorage', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      const store = createStore();
+      await loadTwoUnits(store);
+      store.setActiveUnit('Unité A');
+      expect(store.scopedEntries().map((e) => e.tache)).toEqual(['TB']);
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
+  });
+});
