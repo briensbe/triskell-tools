@@ -19,6 +19,14 @@ export const routes: Routes = [
     title: 'Mon Service — Triskell Tools',
   },
   {
+    path: 'anomalies-saisie',
+    loadComponent: () =>
+      import('./features/anomalies-saisie/anomalies-saisie.component').then(
+        (m) => m.AnomaliesSaisieComponent
+      ),
+    title: 'Anomalies de saisie — Triskell Tools',
+  },
+  {
     path: 'mon-espace',
     loadComponent: () =>
       import('./features/developer-space/developer-space.component').then(

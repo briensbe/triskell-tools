@@ -114,6 +114,13 @@ export class TimesheetStore {
     return unit ? all.filter((entry) => entry.unite === unit) : all;
   });
 
+  /** Lignes de toutes les années restreintes à l'unité active (semaines à cheval sur deux années). */
+  readonly unitEntriesAllYears = computed(() => {
+    const unit = this.activeUnit();
+    const all = this.allEntries();
+    return unit ? all.filter((entry) => entry.unite === unit) : all;
+  });
+
   /** Métadonnées consolidées pour l'année active. */
   readonly metadata = computed<DatasetMetadata | null>(() => {
     const sources = this._sources();

@@ -304,6 +304,31 @@ describe('TimesheetStore (périmètre unité)', () => {
     expect(store.activeUnit()).toBe('Unité B');
   });
 
+  it('unitEntriesAllYears couvre toutes les années pour l unité active', async () => {
+    const store = createStore();
+    await loadTwoUnits(store);
+    await store.addFiles([
+      createWorkbookFile({
+        fileName: '2025.xlsm',
+        annee: 2025,
+        mois: 12,
+        tache: 'T2025',
+        coreModifiedIso: '2026-01-01T10:00:00Z',
+        unite: 'Unité A',
+      }),
+    ]);
+
+    expect(store.unitEntriesAllYears()).toHaveLength(3);
+
+    store.setActiveUnit('Unité A');
+    expect(store.activeYear()).toBe(2026);
+    expect(store.scopedEntries().map((e) => e.tache)).toEqual(['TB']);
+    expect(store.unitEntriesAllYears().map((e) => e.tache).sort()).toEqual([
+      'T2025',
+      'TB',
+    ]);
+  });
+
   it('fonctionne sans localStorage', async () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');

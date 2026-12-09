@@ -1,0 +1,175 @@
+.anomalies {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.anomalies-heading h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.anomalies-heading p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.anomalies-empty {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.anomalies-scroll {
+  max-height: calc(100vh - 330px);
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  padding-bottom: 0.4rem;
+}
+
+.result-count {
+  margin-left: auto;
+  padding-bottom: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.week-dates {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+.detail-week .week-dates {
+  display: inline;
+  margin: 0 0.3rem;
+}
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.week-cell {
+  min-width: 118px;
+}
+
+.week-anomaly {
+  background: var(--color-warning-bg);
+}
+
+.week-current,
+.week-future {
+  background: var(--color-surface-alt);
+}
+
+.badge {
+  margin-left: 0.25rem;
+}
+
+.badge-alert {
+  background: #fee2e2;
+  color: var(--color-error-text);
+}
+
+.badge-warn {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+
+.cell-ok {
+  color: #17643a;
+}
+
+.cell-muted {
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+}
+
+.mail-btn {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.detail-row td {
+  background: var(--color-surface-alt);
+  white-space: normal;
+}
+
+.detail-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.detail-week h3 {
+  margin: 0.4rem 0 0.3rem;
+  font-size: 0.82rem;
+}
+
+.detail-days {
+  border-collapse: collapse;
+  margin-bottom: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.detail-days th,
+.detail-days td {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--color-border);
+  text-align: center;
+  background: var(--color-surface);
+}
+
+.day-missing {
+  background: #fee2e2 !important;
+  color: var(--color-error-text);
+}
+
+.day-unsubmitted {
+  background: var(--color-warning-bg) !important;
+}
+
+.day-status {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--color-text-subtle);
+}
+
+.mail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mail-body input,
+.mail-body textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.mail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+a.btn {
+  text-decoration: none;
+}

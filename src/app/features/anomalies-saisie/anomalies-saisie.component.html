@@ -1,0 +1,223 @@
+<section class="anomalies">
+  <header class="anomalies-heading">
+    <div>
+      <h1>Anomalies de saisie</h1>
+      <p>
+        Référence : date du jour
+        @if (lastExportLabel(); as exportLabel) {
+          · dernier export le {{ exportLabel }}
+        }
+      </p>
+    </div>
+  </header>
+
+  @if (!store.hasData()) {
+    <div class="empty-state anomalies-empty">
+      Importez un export Triskell pour analyser les anomalies de saisie.
+    </div>
+  } @else {
+    <div class="filters-bar">
+      <div class="filter-field">
+        <label for="anomalies-start">Semaine de début</label>
+        <select id="anomalies-start" [value]="startKey()" (change)="onStartChange($event)">
+          @for (option of weekOptions(); track option.key) {
+            <option [value]="option.key" [selected]="option.key === startKey()">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="anomalies-end">Semaine de fin</label>
+        <select id="anomalies-end" [value]="endKey()" (change)="onEndChange($event)">
+          @for (option of weekOptions(); track option.key) {
+            <option [value]="option.key" [selected]="option.key === endKey()">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="anomalies-type">Type d'anomalie</label>
+        <select id="anomalies-type" [value]="typeFilter()" (change)="onTypeChange($event)">
+          <option value="ALL" [selected]="typeFilter() === 'ALL'">Toutes</option>
+          <option value="INCOMPLETE" [selected]="typeFilter() === 'INCOMPLETE'">Semaines incomplètes</option>
+          <option value="NON_SOUMISE" [selected]="typeFilter() === 'NON_SOUMISE'">Semaines non soumises</option>
+        </select>
+      </div>
+      <label class="check-field">
+        <input type="checkbox" [checked]="showAll()" (change)="onShowAllChange($event)" />
+        Afficher toute la population
+      </label>
+      <label class="check-field">
+        <input
+          id="anomalies-exclude-eom"
+          type="checkbox"
+          [checked]="excludeEndOfMission()"
+          (change)="onExcludeEndOfMissionChange($event)"
+        />
+        Exclure les fins de mission
+      </label>
+      <div class="result-count" id="anomalies-count">
+        {{ result().resourcesInAnomaly }} ressource(s) en anomalie sur {{ result().populationSize }}
+      </div>
+    </div>
+
+    @if (mailDraft(); as draft) {
+      <div class="panel-card mail-panel" id="anomalies-mail">
+        <div class="panel-header">
+          <h2>Mail pour {{ draft.name }}</h2>
+          <div class="mail-actions">
+            <button type="button" class="btn btn-ghost" (click)="resetDraft()">Réinitialiser</button>
+            <button type="button" class="btn btn-ghost" (click)="closeMail()">Fermer</button>
+          </div>
+        </div>
+        <div class="panel-body mail-body">
+          <div class="filter-field">
+            <label for="mail-to">Destinataire</label>
+            <input id="mail-to" type="text" [value]="draft.to" (input)="onDraftInput('to', $event)" />
+          </div>
+          <div class="filter-field">
+            <label for="mail-subject">Sujet</label>
+            <input id="mail-subject" type="text" [value]="draft.subject" (input)="onDraftInput('subject', $event)" />
+          </div>
+          <div class="filter-field">
+            <label for="mail-content">Message</label>
+            <textarea id="mail-content" rows="10" [value]="draft.body" (input)="onDraftInput('body', $event)"></textarea>
+          </div>
+
+          @if (mailTooLong()) {
+            <div class="alert-banner alert-warning" role="alert" id="mail-too-long">
+              <span>
+                Le lien mail dépasse 2 000 caractères : certains clients mail peuvent le tronquer.
+                Copiez le message puis collez-le dans votre mail.
+              </span>
+            </div>
+          }
+
+          <div class="mail-actions">
+            <a class="btn btn-primary" id="mail-open" [href]="mailtoUrl()">Ouvrir dans mon client mail</a>
+            <button type="button" class="btn" id="mail-copy" (click)="copyBody()">
+              {{ copied() ? 'Copié ✓' : 'Copier le corps' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <div class="table-card">
+      <div class="table-scroll anomalies-scroll">
+        <table class="data-table" id="anomalies-grid">
+          <thead>
+            <tr>
+              <th>Ressource</th>
+              <th>Type</th>
+              @for (week of result().weeks; track week.key) {
+                <th class="num" [title]="week.label">
+                  S{{ week.week }}
+                  <span class="week-dates">{{ weekRangeLabel(week.mondayTri, week.fridayTri) }}</span>
+                </th>
+              }
+              <th class="num">Anomalies</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visibleRows(); track row.id) {
+              <tr class="resource-row">
+                <td>
+                  <button
+                    type="button"
+                    class="link-button"
+                    [attr.aria-expanded]="expanded().has(row.id)"
+                    (click)="toggleExpanded(row.id)"
+                  >
+                    {{ expanded().has(row.id) ? '▾' : '▸' }} {{ row.ressource }}
+                  </button>
+                </td>
+                <td>{{ row.typeRessource }}</td>
+                @for (cell of row.cells; track cell.weekKey) {
+                  <td class="num week-cell" [class]="'week-cell week-' + cell.state">
+                    @switch (cell.state) {
+                      @case ('anomaly') {
+                        <strong>{{ formatDays(cell.totalDays) || '0' }} j</strong>
+                        @if (cell.incomplete) {
+                          <span class="badge badge-alert">Incomplète</span>
+                        }
+                        @if (cell.unsubmitted) {
+                          <span class="badge badge-warn">Non soumise</span>
+                        }
+                      }
+                      @case ('ok') {
+                        <span class="cell-ok">✓ {{ formatDays(cell.totalDays) }}</span>
+                      }
+                      @case ('current') {
+                        <span class="cell-muted">En cours · {{ formatDays(cell.totalDays) || '0' }} j</span>
+                      }
+                      @default {
+                        <span class="cell-muted">Ignorée</span>
+                      }
+                    }
+                  </td>
+                }
+                <td class="num">{{ row.anomalyWeeksCount }}</td>
+                <td>
+                  @if (row.anomalyWeeksCount > 0) {
+                    <button type="button" class="btn mail-btn" (click)="selectForMail(row)">
+                      Préparer le mail
+                    </button>
+                  }
+                </td>
+              </tr>
+              @if (expanded().has(row.id)) {
+                <tr class="detail-row">
+                  <td [attr.colspan]="result().weeks.length + 4">
+                    @if (row.anomalyWeeksCount === 0) {
+                      <p class="detail-empty">Aucune anomalie sur la période.</p>
+                    }
+                    @for (cell of row.cells; track cell.weekKey; let i = $index) {
+                      @if (cell.state === 'anomaly') {
+                        <div class="detail-week">
+                          <h3>
+                            {{ result().weeks[i].label }}
+                            <span class="week-dates">{{ weekRangeLabel(result().weeks[i].mondayTri, result().weeks[i].fridayTri) }}</span>
+                            · {{ formatDays(cell.totalDays) || '0' }} j sur 5
+                          </h3>
+                          <table class="detail-days">
+                            <thead>
+                              <tr>
+                                @for (day of cell.days; track day.tri; let d = $index) {
+                                  <th>{{ dayLabels[d] }} {{ formatTriShort(day.tri) }}</th>
+                                }
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                @for (day of cell.days; track day.tri) {
+                                  <td [class.day-missing]="day.totalDays === 0" [class.day-unsubmitted]="day.hasUnsubmitted">
+                                    @if (day.totalDays === 0) {
+                                      Aucune saisie
+                                    } @else {
+                                      {{ formatDays(day.totalDays) }} j
+                                      <span class="day-status">{{ day.statuses.join(', ') }}</span>
+                                    }
+                                  </td>
+                                }
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr>
+                <td class="empty-state" [attr.colspan]="result().weeks.length + 4">
+                  Aucune ressource en anomalie sur cette période.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

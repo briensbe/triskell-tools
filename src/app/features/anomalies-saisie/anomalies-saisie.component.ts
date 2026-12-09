@@ -1,0 +1,222 @@
+import { Component, InjectionToken, computed, inject, signal } from '@angular/core';
+import { buildTimesheetAnomalies } from '../../core/aggregators';
+import { ResourceAnomalyWeeksRow } from '../../core/models';
+import { EmailDirectoryService } from '../../core/state/email-directory.service';
+import { TimesheetStore } from '../../core/state/timesheet.store';
+import {
+  buildAnomalyMail,
+  buildMailtoUrl,
+  isMailtoTooLong,
+} from '../../core/utils/anomaly-mail.utils';
+import { formatDays } from '../../core/utils/format.utils';
+import {
+  IsoWeek,
+  addDays,
+  compareWeeks,
+  formatTri,
+  isoWeekOf,
+  listWeeks,
+  mondayOf,
+  parseTri,
+  parseWeekKey,
+  weekKey,
+} from '../../core/utils/iso-week.utils';
+
+/** Date du jour injectable pour rendre le composant testable. */
+export const ANOMALIES_TODAY = new InjectionToken<() => Date>('ANOMALIES_TODAY', {
+  providedIn: 'root',
+  factory: () => () => new Date(),
+});
+
+type AnomalyTypeFilter = 'ALL' | 'INCOMPLETE' | 'NON_SOUMISE';
+
+interface MailDraft {
+  to: string;
+  subject: string;
+  body: string;
+}
+
+const DEFAULT_WEEKS_BACK = 4;
+const DAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
+
+function formatTriShort(tri: string): string {
+  return `${tri.slice(6, 8)}/${tri.slice(4, 6)}`;
+}
+
+@Component({
+  selector: 'app-anomalies-saisie',
+  standalone: true,
+  templateUrl: './anomalies-saisie.component.html',
+  styleUrl: './anomalies-saisie.component.css',
+})
+export class AnomaliesSaisieComponent {
+  protected readonly store = inject(TimesheetStore);
+  private readonly directory = inject(EmailDirectoryService);
+  private readonly today = inject(ANOMALIES_TODAY)();
+
+  private readonly currentWeek = isoWeekOf(this.today);
+  private readonly defaultStart = isoWeekOf(addDays(this.today, -7 * DEFAULT_WEEKS_BACK));
+
+  protected readonly dayLabels = DAY_LABELS;
+  protected readonly formatDays = formatDays;
+  protected readonly formatTriShort = formatTriShort;
+
+  protected readonly startKey = signal(weekKey(this.defaultStart));
+  protected readonly endKey = signal(weekKey(this.currentWeek));
+  protected readonly typeFilter = signal<AnomalyTypeFilter>('ALL');
+  protected readonly showAll = signal(false);
+  protected readonly excludeEndOfMission = signal(false);
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly copied = signal(false);
+
+  private readonly drafts = signal<Record<string, Partial<MailDraft>>>({});
+
+  constructor() {
+    void this.directory.load();
+  }
+
+  protected readonly lastExportLabel = computed(() => {
+    const dates = this.store
+      .sources()
+      .map((source) => new Date(source.exportDate))
+      .filter((date) => !Number.isNaN(date.getTime()));
+    if (dates.length === 0) return null;
+    const latest = new Date(Math.max(...dates.map((date) => date.getTime())));
+    return latest.toLocaleDateString('fr-FR');
+  });
+
+  protected readonly weekOptions = computed(() => {
+    let oldest = this.defaultStart;
+    let minTri = '';
+    for (const entry of this.store.unitEntriesAllYears()) {
+      if (entry.tri.length === 8 && (!minTri || entry.tri < minTri)) minTri = entry.tri;
+    }
+    const minDate = minTri ? parseTri(minTri) : null;
+    if (minDate && compareWeeks(isoWeekOf(minDate), oldest) < 0) {
+      oldest = isoWeekOf(minDate);
+    }
+    return listWeeks(oldest, this.currentWeek).map((week) => ({
+      key: weekKey(week),
+      label: this.weekOptionLabel(week),
+    }));
+  });
+
+  protected readonly result = computed(() => {
+    const startWeek = parseWeekKey(this.startKey()) ?? this.defaultStart;
+    const endWeek = parseWeekKey(this.endKey()) ?? this.currentWeek;
+    return buildTimesheetAnomalies(this.store.unitEntriesAllYears(), {
+      startWeek,
+      endWeek,
+      today: this.today,
+      excludeEndOfMission: this.excludeEndOfMission(),
+    });
+  });
+
+  protected readonly visibleRows = computed(() => {
+    const filter = this.typeFilter();
+    const showAll = this.showAll();
+    return this.result().rows.filter((row) => {
+      if (filter === 'INCOMPLETE') return row.incompleteWeeksCount > 0;
+      if (filter === 'NON_SOUMISE') return row.unsubmittedWeeksCount > 0;
+      return showAll || row.anomalyWeeksCount > 0;
+    });
+  });
+
+  protected readonly selectedRow = computed(() => {
+    const id = this.selectedId();
+    return id === null ? null : (this.result().rows.find((row) => row.id === id) ?? null);
+  });
+
+  protected readonly mailDraft = computed(() => {
+    const row = this.selectedRow();
+    if (!row) return null;
+    const generated = buildAnomalyMail(row, this.result().weeks);
+    if (!generated) return null;
+    const edited = this.drafts()[row.id] ?? {};
+    return {
+      name: row.ressource,
+      to: edited.to ?? this.directory.resolveEmail(row.ressource, row.typeRessource),
+      subject: edited.subject ?? generated.subject,
+      body: edited.body ?? generated.body,
+    };
+  });
+
+  protected readonly mailtoUrl = computed(() => {
+    const draft = this.mailDraft();
+    return draft ? buildMailtoUrl(draft.to, draft.subject, draft.body) : '';
+  });
+
+  protected readonly mailTooLong = computed(() => isMailtoTooLong(this.mailtoUrl()));
+
+  protected onStartChange(event: Event): void {
+    this.startKey.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected onEndChange(event: Event): void {
+    this.endKey.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected onTypeChange(event: Event): void {
+    this.typeFilter.set((event.target as HTMLSelectElement).value as AnomalyTypeFilter);
+  }
+
+  protected onShowAllChange(event: Event): void {
+    this.showAll.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected onExcludeEndOfMissionChange(event: Event): void {
+    this.excludeEndOfMission.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected toggleExpanded(id: string): void {
+    this.expanded.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected selectForMail(row: ResourceAnomalyWeeksRow): void {
+    this.selectedId.set(row.id);
+    this.copied.set(false);
+  }
+
+  protected closeMail(): void {
+    this.selectedId.set(null);
+  }
+
+  protected onDraftInput(field: keyof MailDraft, event: Event): void {
+    const id = this.selectedId();
+    if (id === null) return;
+    const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+    this.drafts.update((current) => ({ ...current, [id]: { ...current[id], [field]: value } }));
+  }
+
+  protected resetDraft(): void {
+    const id = this.selectedId();
+    if (id === null) return;
+    this.drafts.update(({ [id]: _removed, ...rest }) => rest);
+  }
+
+  protected async copyBody(): Promise<void> {
+    const draft = this.mailDraft();
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft.body);
+      this.copied.set(true);
+    } catch {
+      this.copied.set(false);
+    }
+  }
+
+  protected weekRangeLabel(mondayTri: string, fridayTri: string): string {
+    return `${formatTriShort(mondayTri)} – ${formatTriShort(fridayTri)}`;
+  }
+
+  private weekOptionLabel(week: IsoWeek): string {
+    const monday = mondayOf(week.year, week.week);
+    const range = this.weekRangeLabel(formatTri(monday), formatTri(addDays(monday, 4)));
+    return `S${String(week.week).padStart(2, '0')} ${week.year} (${range})`;
+  }
+}

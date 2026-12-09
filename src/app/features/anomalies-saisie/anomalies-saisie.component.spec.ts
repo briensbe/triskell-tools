@@ -1,0 +1,157 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { TimesheetEntry } from '../../core/models';
+import { EmailDirectoryService } from '../../core/state/email-directory.service';
+import { TimesheetStore } from '../../core/state/timesheet.store';
+import { deriveEmail } from '../../core/utils/resource-email.utils';
+import { ANOMALIES_TODAY, AnomaliesSaisieComponent } from './anomalies-saisie.component';
+
+function makeEntry(overrides: Partial<TimesheetEntry>): TimesheetEntry {
+  return {
+    idRessource: '1',
+    typeRessource: 'Interne',
+    ressource: 'Alice MARTIN',
+    siteRessource: 'Annecy',
+    idTache: '1',
+    tache: 'Tâche',
+    tri: '20261109',
+    mois: 11,
+    tempsSaisi: 1,
+    statutFeuilleTemps: 'Submitted',
+    unite: 'Unité A',
+    dpt: 'Dpt',
+    codeContribution: 'C1',
+    libelleContribution: 'Contribution',
+    chantier: 'Chantier',
+    codeParentDirect: 'L1',
+    libelleParentDirect: 'Lot',
+    typeParentDirect: 'Lot',
+    codeActiviteRacine: 'R1',
+    activiteRacine: 'Projet',
+    annee: 2026,
+    dateDebutConso: '',
+    dateFinConso: '',
+    periode: '',
+    ...overrides,
+  };
+}
+
+const WORKING_DAYS = [
+  '20261109', '20261110', '20261111', '20261112', '20261113',
+  '20261116', '20261117', '20261118', '20261119', '20261120',
+  '20261123', '20261124', '20261125', '20261126', '20261127',
+  '20261130', '20261201', '20261202', '20261203', '20261204',
+];
+
+const ENTRIES: TimesheetEntry[] = [
+  // Alice : S46 complète, S47 à 3 j, S48 complète mais Booked, S49 sans saisie
+  ...WORKING_DAYS.slice(0, 5).map((tri) => makeEntry({ tri })),
+  ...WORKING_DAYS.slice(5, 8).map((tri) => makeEntry({ tri })),
+  ...WORKING_DAYS.slice(10, 15).map((tri) => makeEntry({ tri, statutFeuilleTemps: 'Booked' })),
+  // Bob : tout est saisi et soumis sur S46 à S49
+  ...WORKING_DAYS.map((tri) =>
+    makeEntry({ tri, idRessource: '2', ressource: 'Bob DUPONT' })
+  ),
+  // Carla : une seule journée soumise (semaines incomplètes uniquement)
+  makeEntry({ tri: '20261109', idRessource: '3', ressource: 'Carla DURAND' }),
+];
+
+async function render() {
+  await TestBed.configureTestingModule({
+    imports: [AnomaliesSaisieComponent],
+    providers: [
+      {
+        provide: TimesheetStore,
+        useValue: {
+          hasData: signal(true),
+          sources: signal([{ exportDate: '2026-12-08T10:00:00.000Z' }]),
+          unitEntriesAllYears: signal(ENTRIES),
+        },
+      },
+      {
+        provide: EmailDirectoryService,
+        useValue: {
+          load: async () => undefined,
+          resolveEmail: (label: string, type: string) => deriveEmail(label, type),
+        },
+      },
+      { provide: ANOMALIES_TODAY, useValue: () => new Date(2026, 11, 9, 12) },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(AnomaliesSaisieComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
+function names(root: HTMLElement): string[] {
+  return Array.from(root.querySelectorAll('tr.resource-row td:first-child')).map((td) =>
+    (td.textContent ?? '').replace(/[▸▾]/g, '').trim()
+  );
+}
+
+function rowOf(root: HTMLElement, name: string): HTMLElement {
+  return Array.from(root.querySelectorAll<HTMLElement>('tr.resource-row')).find((tr) =>
+    tr.textContent?.includes(name)
+  )!;
+}
+
+describe('AnomaliesSaisieComponent', () => {
+  it('affiche par défaut les seules ressources en anomalie et filtre par type', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Tri par nombre de semaines en anomalie décroissant : Carla 4, Alice 3
+    expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
+    expect(root.querySelector('#anomalies-count')?.textContent).toContain(
+      '2 ressource(s) en anomalie sur 3'
+    );
+    expect(root.querySelectorAll('thead th').length).toBeGreaterThan(5);
+
+    const type = root.querySelector('#anomalies-type') as HTMLSelectElement;
+    type.value = 'NON_SOUMISE';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(names(root)).toEqual(['Alice MARTIN']);
+  });
+
+  it('génère un mailto vers l adresse déduite puis la destination modifiée', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    (rowOf(root, 'Alice MARTIN').querySelector('.mail-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const link = root.querySelector('#mail-open') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toMatch(/^mailto:alice\.martin@ca-titres\.fr\?subject=/);
+    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('S47');
+    expect(root.querySelector('#mail-too-long')).toBeNull();
+
+    const to = root.querySelector('#mail-to') as HTMLInputElement;
+    to.value = 'autre@ca-titres.fr';
+    to.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(
+      (root.querySelector('#mail-open') as HTMLAnchorElement).getAttribute('href')
+    ).toMatch(/^mailto:autre@ca-titres\.fr\?/);
+
+    const content = root.querySelector('#mail-content') as HTMLTextAreaElement;
+    content.value = 'x'.repeat(2100);
+    content.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('#mail-too-long')).not.toBeNull();
+  });
+
+  it('déplie le détail jour par jour d une ressource', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    (rowOf(root, 'Alice MARTIN').querySelector('.link-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const detail = root.querySelector('tr.detail-row') as HTMLElement;
+    expect(detail.textContent).toContain('Aucune saisie');
+    expect(detail.querySelectorAll('.detail-week').length).toBe(3);
+  });
+});
