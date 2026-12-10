@@ -70,8 +70,22 @@
 }
 
 .week-current,
-.week-future {
+.week-future,
+.week-absent {
   background: var(--color-surface-alt);
+}
+
+.badge-departure {
+  display: block;
+  width: fit-content;
+  margin: 0.2rem 0 0 1rem;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.day-absent {
+  background: var(--color-surface-alt) !important;
+  color: var(--color-text-subtle);
 }
 
 .badge {

@@ -3,7 +3,8 @@ import {
   AnomalyWeekColumn,
   AnomalyWeekTiming,
   CONSOLIDATED_TIMESHEET_STATUSES,
-  EXPECTED_WEEK_DAYS,
+  PRESUMED_DEPARTURE_WEEKS,
+  PresumedDeparture,
   ResourceAnomalyWeeksRow,
   ResourceWeekCell,
   TimesheetAnomaliesResult,
@@ -28,7 +29,8 @@ export interface TimesheetAnomaliesOptions {
   excludeEndOfMission: boolean;
 }
 
-const INCOMPLETE_THRESHOLD = EXPECTED_WEEK_DAYS - 0.001;
+const INCOMPLETE_TOLERANCE = 0.001;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const END_OF_MISSION_PATTERN = /\(\s*fin de mission\s*\)/i;
 
 interface WeekAccumulator {
@@ -43,6 +45,16 @@ interface ResourceAccumulator {
   typeRessource: string;
   siteRessource: string;
   weeks: Map<string, WeekAccumulator>;
+  /** Au moins une saisie sur les années civiles couvertes par la période. */
+  inCoveredYears: boolean;
+  firstTri: string;
+  lastTri: string;
+}
+
+interface PresenceWindow {
+  startTri: string;
+  /** null = fenêtre ouverte (pas de départ présumé). */
+  endTri: string | null;
 }
 
 function buildColumns(options: TimesheetAnomaliesOptions): AnomalyWeekColumn[] {
@@ -68,7 +80,8 @@ function buildColumns(options: TimesheetAnomaliesOptions): AnomalyWeekColumn[] {
 
 function buildCell(
   column: AnomalyWeekColumn,
-  acc: WeekAccumulator | undefined
+  acc: WeekAccumulator | undefined,
+  presence: PresenceWindow
 ): ResourceWeekCell {
   const monday = parseTri(column.mondayTri)!;
   const days: AnomalyDayDetail[] = [];
@@ -80,30 +93,56 @@ function buildCell(
       totalDays: day ? roundDays(day.total) : 0,
       statuses: day ? [...day.statuses].sort() : [],
       hasUnsubmitted: day?.unsubmitted ?? false,
+      inPresence: tri >= presence.startTri && (presence.endTri === null || tri <= presence.endTri),
     });
   }
 
   const totalDays = roundDays(acc?.total ?? 0);
+  const expectedDays = days.filter((d) => d.inPresence).length;
+  const base = { weekKey: column.key, totalDays, expectedDays, days };
+
   if (column.timing !== 'past') {
-    return {
-      weekKey: column.key,
-      state: column.timing,
-      totalDays,
-      incomplete: false,
-      unsubmitted: false,
-      days,
-    };
+    return { ...base, state: column.timing, incomplete: false, unsubmitted: false };
+  }
+  if (expectedDays === 0) {
+    return { ...base, state: 'absent', incomplete: false, unsubmitted: false };
   }
 
-  const incomplete = totalDays < INCOMPLETE_THRESHOLD;
+  const incomplete = totalDays < expectedDays - INCOMPLETE_TOLERANCE;
   const unsubmitted = acc?.unsubmitted ?? false;
   return {
-    weekKey: column.key,
+    ...base,
     state: incomplete || unsubmitted ? 'anomaly' : 'ok',
-    totalDays,
     incomplete,
     unsubmitted,
-    days,
+  };
+}
+
+function weekLabel(week: IsoWeek): string {
+  return `S${String(week.week).padStart(2, '0')} ${week.year}`;
+}
+
+/** Fenêtre de présence : de la première saisie à la dernière si un départ est présumé. */
+function buildPresence(
+  resource: ResourceAccumulator,
+  lastPastWeek: IsoWeek
+): { window: PresenceWindow; departure: PresumedDeparture | null } {
+  const startTri = resource.firstTri;
+  const lastTri = resource.lastTri;
+  const lastWeek = isoWeekOf(parseTri(lastTri)!);
+  const gapWeeks = Math.round(
+    (mondayOf(lastPastWeek.year, lastPastWeek.week).getTime() -
+      mondayOf(lastWeek.year, lastWeek.week).getTime()) /
+      WEEK_MS
+  );
+
+  let reason: PresumedDeparture['reason'] | null = null;
+  if (END_OF_MISSION_PATTERN.test(resource.ressource)) reason = 'end-of-mission';
+  else if (gapWeeks >= PRESUMED_DEPARTURE_WEEKS) reason = 'inactivity';
+
+  return {
+    window: { startTri, endTri: reason ? lastTri : null },
+    departure: reason ? { lastWeekLabel: weekLabel(lastWeek), reason } : null,
   };
 }
 
@@ -113,6 +152,7 @@ export function buildTimesheetAnomalies(
 ): TimesheetAnomaliesResult {
   const weeks = buildColumns(options);
   const weekKeys = new Set(weeks.map((w) => w.key));
+  const lastPastWeek = isoWeekOf(addDays(options.today, -7));
 
   // Années civiles couvertes par la période (lundi et dimanche de chaque semaine)
   const coveredYears = new Set<number>();
@@ -126,7 +166,6 @@ export function buildTimesheetAnomalies(
   for (const entry of entries) {
     const date = parseTri(entry.tri);
     if (!date) continue;
-    if (!coveredYears.has(date.getFullYear())) continue;
     if (options.excludeEndOfMission && END_OF_MISSION_PATTERN.test(entry.ressource)) {
       continue;
     }
@@ -140,9 +179,19 @@ export function buildTimesheetAnomalies(
         typeRessource: entry.typeRessource || '(vide)',
         siteRessource: entry.siteRessource || '(vide)',
         weeks: new Map(),
+        inCoveredYears: false,
+        firstTri: entry.tri,
+        lastTri: entry.tri,
       };
       resources.set(id, resource);
     }
+
+    // La fenêtre de présence est calculée sur toutes les années chargées
+    if (entry.tri < resource.firstTri) resource.firstTri = entry.tri;
+    if (entry.tri > resource.lastTri) resource.lastTri = entry.tri;
+
+    if (!coveredYears.has(date.getFullYear())) continue;
+    resource.inCoveredYears = true;
 
     const key = weekKey(isoWeekOf(date));
     if (!weekKeys.has(key)) continue;
@@ -168,13 +217,20 @@ export function buildTimesheetAnomalies(
     if (unsubmitted) day.unsubmitted = true;
   }
 
-  const rows: ResourceAnomalyWeeksRow[] = [...resources.values()].map((resource) => {
-    const cells = weeks.map((column) => buildCell(column, resource.weeks.get(column.key)));
+  const population = [...resources.values()].filter((r) => r.inCoveredYears);
+  const rows: ResourceAnomalyWeeksRow[] = population.map((resource) => {
+    const presence = buildPresence(resource, lastPastWeek);
+    const cells = weeks.map((column) =>
+      buildCell(column, resource.weeks.get(column.key), presence.window)
+    );
     return {
       id: resource.id,
       ressource: resource.ressource,
       typeRessource: resource.typeRessource,
       siteRessource: resource.siteRessource,
+      firstTri: resource.firstTri,
+      lastTri: resource.lastTri,
+      presumedDeparture: presence.departure,
       cells,
       anomalyWeeksCount: cells.filter((c) => c.state === 'anomaly').length,
       incompleteWeeksCount: cells.filter((c) => c.incomplete).length,

@@ -1,7 +1,13 @@
 export const EXPECTED_WEEK_DAYS = 5;
 
-/** Évaluation d'une semaine : `ok`/`anomaly` pour une semaine passée, sinon `current` ou `future`. */
-export type AnomalyWeekState = 'ok' | 'anomaly' | 'current' | 'future';
+/** Semaines passées consécutives sans saisie au-delà desquelles un départ est présumé. */
+export const PRESUMED_DEPARTURE_WEEKS = 4;
+
+/**
+ * Évaluation d'une semaine : `ok`/`anomaly` pour une semaine passée, `absent` si elle est
+ * entièrement hors de la fenêtre de présence, sinon `current` ou `future`.
+ */
+export type AnomalyWeekState = 'ok' | 'anomaly' | 'absent' | 'current' | 'future';
 
 export type AnomalyWeekTiming = 'past' | 'current' | 'future';
 
@@ -21,16 +27,24 @@ export interface AnomalyDayDetail {
   totalDays: number;
   statuses: string[];
   hasUnsubmitted: boolean;
+  inPresence: boolean;
 }
 
 export interface ResourceWeekCell {
   weekKey: string;
   state: AnomalyWeekState;
   totalDays: number;
+  /** Jours ouvrés de la semaine compris dans la fenêtre de présence. */
+  expectedDays: number;
   incomplete: boolean;
   unsubmitted: boolean;
   /** Lundi à vendredi, dans l'ordre. */
   days: AnomalyDayDetail[];
+}
+
+export interface PresumedDeparture {
+  lastWeekLabel: string; // S44 2026
+  reason: 'inactivity' | 'end-of-mission';
 }
 
 export interface ResourceAnomalyWeeksRow {
@@ -38,6 +52,10 @@ export interface ResourceAnomalyWeeksRow {
   ressource: string;
   typeRessource: string;
   siteRessource: string;
+  /** Première et dernière saisie (YYYYMMDD) dans l'unité, toutes années chargées. */
+  firstTri: string;
+  lastTri: string;
+  presumedDeparture: PresumedDeparture | null;
   cells: ResourceWeekCell[];
   anomalyWeeksCount: number;
   incompleteWeeksCount: number;

@@ -1,6 +1,5 @@
 import {
   AnomalyWeekColumn,
-  EXPECTED_WEEK_DAYS,
   ResourceAnomalyWeeksRow,
 } from '../models';
 import { splitResourceName } from './resource-email.utils';
@@ -47,7 +46,7 @@ export function buildAnomalyMail(
     const week = weeks[index];
     const issues: string[] = [];
     if (cell.incomplete) {
-      issues.push(`${formatDays(cell.totalDays)} j saisis sur ${EXPECTED_WEEK_DAYS}`);
+      issues.push(`${formatDays(cell.totalDays)} j saisis sur ${cell.expectedDays}`);
     }
     if (cell.unsubmitted) issues.push('saisies non soumises');
     anomalyWeeks.push({
@@ -62,13 +61,13 @@ export function buildAnomalyMail(
   const body = [
     `Bonjour ${firstName},`,
     '',
-    'Je constate des anomalies sur votre saisie des temps :',
+    'Je constate des anomalies sur ta saisie des temps :',
     '',
     ...anomalyWeeks.map((item) => item.line),
     '',
     'Merci de les régulariser dans Triskell dès que possible.',
     '',
-    'Cordialement,',
+    'A+,',
   ].join('\n');
 
   return { subject: buildSubject(anomalyWeeks.map((item) => item.week)), body };

@@ -25,6 +25,7 @@ function cell(overrides: Partial<ResourceWeekCell>): ResourceWeekCell {
     weekKey: '',
     state: 'ok',
     totalDays: 5,
+    expectedDays: 5,
     incomplete: false,
     unsubmitted: false,
     days: [],
@@ -38,6 +39,9 @@ function row(cells: ResourceWeekCell[]): ResourceAnomalyWeeksRow {
     ressource: 'Alice MARTIN',
     typeRessource: 'Interne',
     siteRessource: 'Annecy',
+    firstTri: '20260105',
+    lastTri: '20261127',
+    presumedDeparture: null,
     cells,
     anomalyWeeksCount: cells.filter((c) => c.state === 'anomaly').length,
     incompleteWeeksCount: 0,
@@ -81,6 +85,20 @@ describe('anomaly-mail.utils', () => {
 
   it('ne propose aucun mail sans anomalie', () => {
     expect(buildAnomalyMail(row([cell({}), cell({}), cell({})]), WEEKS)).toBeNull();
+  });
+
+  it('indique l attendu de la semaine d arrivée', () => {
+    const mail = buildAnomalyMail(
+      row([
+        cell({ state: 'absent', totalDays: 0, expectedDays: 0 }),
+        cell({ state: 'anomaly', incomplete: true, totalDays: 2, expectedDays: 3 }),
+        cell({}),
+      ]),
+      WEEKS
+    )!;
+
+    expect(mail.body).toContain('- S47 (16/11 au 20/11) : 2 j saisis sur 3');
+    expect(mail.body).not.toContain('S46');
   });
 
   it('construit un mailto encodé avec des sauts de ligne CRLF', () => {

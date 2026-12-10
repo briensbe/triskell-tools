@@ -120,8 +120,11 @@ describe('buildTimesheetAnomalies', () => {
   it('inclut dans la population les ressources sans saisie sur la période, sur les années couvertes', () => {
     const entries = [
       ...days({ idRessource: '1' }, FULL_WEEKS.slice(0, 5)),
-      // Bob : saisie en 2026 hors période -> dans la population, toutes semaines incomplètes
+      // Bob : présent avant la période et encore en S49 -> S47 et S48 vides en anomalie
       makeEntry({ idRessource: '2', ressource: 'Bob DUPONT', tri: '20260105', mois: 1 }),
+      makeEntry({ idRessource: '2', ressource: 'Bob DUPONT', tri: '20261204' }),
+      // Dan : dernière saisie en janvier -> départ présumé, entièrement hors présence
+      makeEntry({ idRessource: '4', ressource: 'Dan PETIT', tri: '20260105', mois: 1 }),
       // Carla : uniquement en 2025, année non couverte -> hors population
       makeEntry({
         idRessource: '3',
@@ -133,9 +136,90 @@ describe('buildTimesheetAnomalies', () => {
     ];
     const res = buildTimesheetAnomalies(entries, BASE);
 
-    expect(res.rows.map((r) => r.ressource).sort()).toEqual(['Alice MARTIN', 'Bob DUPONT']);
-    expect(res.populationSize).toBe(2);
+    expect(res.rows.map((r) => r.ressource).sort()).toEqual([
+      'Alice MARTIN',
+      'Bob DUPONT',
+      'Dan PETIT',
+    ]);
+    expect(res.populationSize).toBe(3);
     expect(cells(res, 'Bob DUPONT').filter((c) => c.state === 'anomaly')).toHaveLength(4);
+    const dan = res.rows.find((r) => r.ressource === 'Dan PETIT')!;
+    expect(dan.anomalyWeeksCount).toBe(0);
+    expect(dan.cells.slice(0, 4).every((c) => c.state === 'absent')).toBe(true);
+    expect(dan.presumedDeparture).toEqual({ lastWeekLabel: 'S02 2026', reason: 'inactivity' });
+  });
+
+  it('ne signale rien avant la première saisie et ajuste l attendu de la semaine d arrivée', () => {
+    // Arrivée le mercredi 18/11 (S47) : 3 j attendus en S47, S46 hors présence
+    const entries = days({}, ['20261118', '20261119', '20261120', ...FULL_WEEKS.slice(10, 20)]);
+    const [s46, s47, s48] = cells(buildTimesheetAnomalies(entries, BASE), 'Alice MARTIN');
+
+    expect(s46).toMatchObject({ state: 'absent', expectedDays: 0, incomplete: false });
+    expect(s47).toMatchObject({ state: 'ok', expectedDays: 3, totalDays: 3 });
+    expect(s47.days.map((d) => d.inPresence)).toEqual([false, false, true, true, true]);
+    expect(s48).toMatchObject({ state: 'ok', expectedDays: 5 });
+  });
+
+  it('attend 4 j quand l export commence un mardi', () => {
+    // Saisies à partir du mardi 1er décembre (S49)
+    const entries = days({}, ['20261201', '20261202', '20261203', '20261204']);
+    const row = cells(buildTimesheetAnomalies(entries, BASE), 'Alice MARTIN');
+
+    expect(row.slice(0, 3).every((c) => c.state === 'absent')).toBe(true);
+    expect(row[3]).toMatchObject({ state: 'ok', expectedDays: 4, totalDays: 4 });
+  });
+
+  it('présume un départ à partir de 4 semaines passées sans saisie', () => {
+    const today = localNoon(2026, 12, 9); // dernière semaine passée : S49
+    const run = (lastTri: string) =>
+      buildTimesheetAnomalies(days({}, [lastTri]), { ...BASE, today }).rows[0];
+
+    // Dernière saisie S47 (2 semaines vides) : oubli, pas de départ
+    const forgot = run('20261116');
+    expect(forgot.presumedDeparture).toBeNull();
+    expect(forgot.cells[2]).toMatchObject({ state: 'anomaly', incomplete: true, expectedDays: 5 });
+
+    // Dernière saisie S45 (4 semaines vides) : seuil atteint
+    const left = run('20261106');
+    expect(left.presumedDeparture).toEqual({ lastWeekLabel: 'S45 2026', reason: 'inactivity' });
+    expect(left.cells.slice(0, 4).every((c) => c.state === 'absent')).toBe(true);
+    expect(left.anomalyWeeksCount).toBe(0);
+  });
+
+  it('ne présume pas de départ en cas de saisie anticipée', () => {
+    const entries = [makeEntry({ tri: '20261020' }), makeEntry({ tri: '20261214' })];
+    const row = buildTimesheetAnomalies(entries, BASE).rows[0];
+
+    expect(row.presumedDeparture).toBeNull();
+    expect(row.anomalyWeeksCount).toBe(4);
+  });
+
+  it('considère une fin de mission partie juste après sa dernière saisie', () => {
+    const entries = days(
+      { ressource: 'Messaoud IKENE (Fin de mission)' },
+      [...FULL_WEEKS.slice(0, 7)] // S46 complète, puis lundi et mardi de S47
+    );
+    const row = buildTimesheetAnomalies(entries, BASE).rows[0];
+
+    expect(row.presumedDeparture).toEqual({ lastWeekLabel: 'S47 2026', reason: 'end-of-mission' });
+    expect(row.cells[1]).toMatchObject({ state: 'ok', expectedDays: 2, totalDays: 2 });
+    expect(row.cells[2].state).toBe('absent');
+    expect(row.cells[3].state).toBe('absent');
+  });
+
+  it('évalue chaque identifiant sur sa propre fenêtre lors d un changement d identifiant', () => {
+    const entries = [
+      ...days({ idRessource: '494', ressource: 'Guillaume PORCHER (SYNC DIGITALS SA)', typeRessource: 'Externe' }, FULL_WEEKS.slice(0, 10)),
+      ...days({ idRessource: '1683', ressource: 'Guillaume PORCHER' }, FULL_WEEKS.slice(10, 20)),
+    ];
+    const res = buildTimesheetAnomalies(entries, { ...BASE, today: localNoon(2027, 1, 13) });
+
+    // Externe : départ présumé après S47 ; Interne : arrivée en S48
+    const ext = res.rows.find((r) => r.id === '494')!;
+    const int = res.rows.find((r) => r.id === '1683')!;
+    expect(ext.anomalyWeeksCount).toBe(0);
+    expect(int.anomalyWeeksCount).toBe(0);
+    expect(int.cells.slice(0, 2).every((c) => c.state === 'absent')).toBe(true);
   });
 
   it('compte les semaines à cheval sur deux années sur les deux années', () => {

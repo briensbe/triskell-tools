@@ -130,13 +130,21 @@
                   >
                     {{ expanded().has(row.id) ? '▾' : '▸' }} {{ row.ressource }}
                   </button>
+                  @if (row.presumedDeparture; as departure) {
+                    <span
+                      class="badge badge-departure"
+                      [title]="departure.reason === 'end-of-mission' ? 'Fin de mission' : 'Aucune saisie depuis au moins 4 semaines'"
+                    >
+                      Départ présumé (dernière saisie {{ departure.lastWeekLabel }})
+                    </span>
+                  }
                 </td>
                 <td>{{ row.typeRessource }}</td>
                 @for (cell of row.cells; track cell.weekKey) {
                   <td class="num week-cell" [class]="'week-cell week-' + cell.state">
                     @switch (cell.state) {
                       @case ('anomaly') {
-                        <strong>{{ formatDays(cell.totalDays) || '0' }} j</strong>
+                        <strong>{{ formatDays(cell.totalDays) || '0' }}{{ cell.expectedDays !== 5 ? ' / ' + cell.expectedDays : '' }} j</strong>
                         @if (cell.incomplete) {
                           <span class="badge badge-alert">Incomplète</span>
                         }
@@ -145,7 +153,10 @@
                         }
                       }
                       @case ('ok') {
-                        <span class="cell-ok">✓ {{ formatDays(cell.totalDays) }}</span>
+                        <span class="cell-ok">✓ {{ formatDays(cell.totalDays) }}{{ cell.expectedDays !== 5 ? ' / ' + cell.expectedDays : '' }}</span>
+                      }
+                      @case ('absent') {
+                        <span class="cell-muted">Hors présence</span>
                       }
                       @case ('current') {
                         <span class="cell-muted">En cours · {{ formatDays(cell.totalDays) || '0' }} j</span>
@@ -177,7 +188,7 @@
                           <h3>
                             {{ result().weeks[i].label }}
                             <span class="week-dates">{{ weekRangeLabel(result().weeks[i].mondayTri, result().weeks[i].fridayTri) }}</span>
-                            · {{ formatDays(cell.totalDays) || '0' }} j sur 5
+                            · {{ formatDays(cell.totalDays) || '0' }} j sur {{ cell.expectedDays }}
                           </h3>
                           <table class="detail-days">
                             <thead>
@@ -190,8 +201,14 @@
                             <tbody>
                               <tr>
                                 @for (day of cell.days; track day.tri) {
-                                  <td [class.day-missing]="day.totalDays === 0" [class.day-unsubmitted]="day.hasUnsubmitted">
-                                    @if (day.totalDays === 0) {
+                                  <td
+                                    [class.day-absent]="!day.inPresence"
+                                    [class.day-missing]="day.inPresence && day.totalDays === 0"
+                                    [class.day-unsubmitted]="day.hasUnsubmitted"
+                                  >
+                                    @if (!day.inPresence && day.totalDays === 0) {
+                                      Hors présence
+                                    } @else if (day.totalDays === 0) {
                                       Aucune saisie
                                     } @else {
                                       {{ formatDays(day.totalDays) }} j

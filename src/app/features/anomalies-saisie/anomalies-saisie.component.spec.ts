@@ -55,6 +55,8 @@ const ENTRIES: TimesheetEntry[] = [
   ),
   // Carla : une seule journée soumise (semaines incomplètes uniquement)
   makeEntry({ tri: '20261109', idRessource: '3', ressource: 'Carla DURAND' }),
+  // Dan : dernière saisie en S44 -> départ présumé, hors présence sur la période
+  makeEntry({ tri: '20261030', idRessource: '4', ressource: 'Dan PETIT' }),
 ];
 
 async function render() {
@@ -85,8 +87,8 @@ async function render() {
 }
 
 function names(root: HTMLElement): string[] {
-  return Array.from(root.querySelectorAll('tr.resource-row td:first-child')).map((td) =>
-    (td.textContent ?? '').replace(/[▸▾]/g, '').trim()
+  return Array.from(root.querySelectorAll('tr.resource-row .link-button')).map((button) =>
+    (button.textContent ?? '').replace(/[▸▾]/g, '').trim()
   );
 }
 
@@ -104,7 +106,7 @@ describe('AnomaliesSaisieComponent', () => {
     // Tri par nombre de semaines en anomalie décroissant : Carla 4, Alice 3
     expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
     expect(root.querySelector('#anomalies-count')?.textContent).toContain(
-      '2 ressource(s) en anomalie sur 3'
+      '2 ressource(s) en anomalie sur 4'
     );
     expect(root.querySelectorAll('thead th').length).toBeGreaterThan(5);
 
@@ -141,6 +143,26 @@ describe('AnomaliesSaisieComponent', () => {
     content.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(root.querySelector('#mail-too-long')).not.toBeNull();
+  });
+
+  it('affiche les semaines hors présence et le badge de départ présumé dans toute la population', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(names(root)).not.toContain('Dan PETIT');
+
+    const showAll = Array.from(root.querySelectorAll<HTMLLabelElement>('label.check-field'))
+      .find((label) => label.textContent?.includes('toute la population'))!
+      .querySelector('input') as HTMLInputElement;
+    showAll.checked = true;
+    showAll.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const dan = rowOf(root, 'Dan PETIT');
+    expect(dan.querySelector('.badge-departure')?.textContent).toContain(
+      'Départ présumé (dernière saisie S44 2026)'
+    );
+    expect(dan.querySelectorAll('td.week-absent').length).toBe(4);
+    expect(dan.textContent).toContain('Hors présence');
   });
 
   it('déplie le détail jour par jour d une ressource', async () => {
