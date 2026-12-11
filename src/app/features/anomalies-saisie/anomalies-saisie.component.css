@@ -112,9 +112,24 @@
   font-size: 0.75rem;
 }
 
-.mail-btn {
+.mail-btn,
+.send-btn {
   padding: 0.15rem 0.5rem;
   font-size: 0.75rem;
+}
+
+.mail-row-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.mail-sent {
+  color: #16a34a;
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 .detail-row td {

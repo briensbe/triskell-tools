@@ -1,6 +1,35 @@
-# TriskellTools
+# Triskell Tools
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Application web (Angular) de suivi des temps passés à partir des exports Excel de Triskell.
+Tout est traité **localement dans le navigateur** : aucune donnée n'est envoyée sur un serveur
+(cache IndexedDB entre deux rafraîchissements).
+
+## Données à charger
+
+Chargez un ou plusieurs exports Excel Triskell de type
+**« TEMPS PASSES - Feuilles des Temps passés (OPTIM) »** (`.xlsm` ou `.xlsx`).
+
+Pour l'obtenir dans Triskell :
+
+1. Ouvrez **Portefeuille D'activités** (menu de gauche ou favoris).
+2. Allez dans l'onglet **Rapports**.
+3. Sur la ligne **TEMPS PASSES - Feuilles des Temps passés (OPTIM)**, cliquez sur l'icône verte
+   **Générer XLS**.
+
+![Rapport « TEMPS PASSES - Feuilles des Temps passés (OPTIM) » dans Triskell](docs/triskell-export-temps-passes.png)
+
+Plusieurs exports peuvent être cumulés (années ou périodes différentes) : pour chaque tranche
+`(dpt, unité, année, mois)`, l'export le plus récent remplace les précédents.
+
+## Vues
+
+- **Dashboard Pilotage** et **Mon Service** : indicateurs et répartition par unité / service.
+- **Anomalies de saisie** : semaines incomplètes ou non soumises par ressource, avec préparation
+  et envoi (client mail) d'un mail de relance.
+- **Mon Espace** : calendrier, KPIs et top contributions d'une ressource.
+- **Synthèse Feuille de Temps**, **CDG Suivi ESN**, **Synthèse Ressource**, **Synthèse Site**.
+
+Le sélecteur d'unité est un filtre de lecture, pas un contrôle d'accès.
 
 ## Development server
 

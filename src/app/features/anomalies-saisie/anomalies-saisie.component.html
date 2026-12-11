@@ -92,7 +92,7 @@
           }
 
           <div class="mail-actions">
-            <a class="btn btn-primary" id="mail-open" [href]="mailtoUrl()">Ouvrir dans mon client mail</a>
+            <a class="btn btn-primary" id="mail-open" [href]="mailtoUrl()" (click)="onPanelSend()">Envoyer le mail</a>
             <button type="button" class="btn" id="mail-copy" (click)="copyBody()">
               {{ copied() ? 'Copié ✓' : 'Copier le corps' }}
             </button>
@@ -170,9 +170,17 @@
                 <td class="num">{{ row.anomalyWeeksCount }}</td>
                 <td>
                   @if (row.anomalyWeeksCount > 0) {
-                    <button type="button" class="btn mail-btn" (click)="selectForMail(row)">
-                      Préparer le mail
-                    </button>
+                    <div class="mail-row-actions">
+                      @if (sentIds().has(row.id)) {
+                        <span class="mail-sent" title="Mail envoyé" aria-label="Mail envoyé">✓</span>
+                      }
+                      <button type="button" class="btn mail-btn" (click)="selectForMail(row)">
+                        Préparer le mail
+                      </button>
+                      <button type="button" class="btn btn-primary send-btn" (click)="sendMail(row)">
+                        Envoyer le mail
+                      </button>
+                    </div>
                   }
                 </td>
               </tr>

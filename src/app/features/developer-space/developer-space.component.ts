@@ -79,11 +79,17 @@ export class DeveloperSpaceComponent {
         this.calendarYear.set(meta.years[meta.years.length - 1]);
       }
 
-      const months = [
-        ...new Set(this.store.scopedEntries().map((entry) => entry.mois)),
-      ].sort((a, b) => a - b);
+      const entries = this.store.scopedEntries();
+      const resource = this.activeResource();
+      const months = [...new Set(entries.map((entry) => entry.mois))].sort((a, b) => a - b);
       if (months.length > 0) {
-        this.calendarMonth.set(months[months.length - 1]);
+        // Le calendrier s'ouvre sur le dernier mois saisi par la ressource (et non par l'ensemble de l'export)
+        const resourceMonths = entries
+          .filter((entry) => entry.ressource === resource)
+          .map((entry) => entry.mois);
+        this.calendarMonth.set(
+          resourceMonths.length > 0 ? Math.max(...resourceMonths) : months[months.length - 1]
+        );
         const selectedMois = this.moisFilter();
         if (selectedMois !== null && !months.includes(selectedMois)) {
           this.moisFilter.set(null);

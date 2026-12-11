@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TimesheetEntry } from '../../core/models';
 import { EmailDirectoryService } from '../../core/state/email-directory.service';
 import { TimesheetStore } from '../../core/state/timesheet.store';
@@ -99,6 +99,30 @@ function rowOf(root: HTMLElement, name: string): HTMLElement {
 }
 
 describe('AnomaliesSaisieComponent', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('conserve la coche « mail envoyé » après navigation, pour la session uniquement', async () => {
+    const opened = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const first = await render();
+    (rowOf(first.nativeElement, 'Alice MARTIN').querySelector('.send-btn') as HTMLButtonElement).click();
+    opened.mockRestore();
+    first.destroy();
+    TestBed.resetTestingModule();
+
+    const second = await render();
+    const root = second.nativeElement as HTMLElement;
+    expect(rowOf(root, 'Alice MARTIN').querySelector('.mail-sent')).not.toBeNull();
+
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+    const third = await render();
+    expect(rowOf(third.nativeElement, 'Alice MARTIN').querySelector('.mail-sent')).toBeNull();
+  });
+
   it('affiche par défaut les seules ressources en anomalie et filtre par type', async () => {
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;
@@ -143,6 +167,44 @@ describe('AnomaliesSaisieComponent', () => {
     content.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(root.querySelector('#mail-too-long')).not.toBeNull();
+  });
+
+  it('envoie directement le mail généré sans ouvrir le panneau', async () => {
+    const opened: string[] = [];
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        opened.push(this.href);
+      });
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    (rowOf(root, 'Alice MARTIN').querySelector('.send-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    click.mockRestore();
+
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatch(/^mailto:alice\.martin@ca-titres\.fr\?subject=/);
+    expect(decodeURIComponent(opened[0])).toContain('S47');
+    expect(root.querySelector('#anomalies-mail')).toBeNull();
+    expect(rowOf(root, 'Alice MARTIN').querySelector('.mail-sent')).not.toBeNull();
+    expect(rowOf(root, 'Carla DURAND').querySelector('.mail-sent')).toBeNull();
+  });
+
+  it('coche la ligne après « Envoyer le mail » dans le panneau, pas après simple préparation', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    (rowOf(root, 'Alice MARTIN').querySelector('.mail-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(rowOf(root, 'Alice MARTIN').querySelector('.mail-sent')).toBeNull();
+
+    const link = root.querySelector('#mail-open') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Envoyer le mail');
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+    fixture.detectChanges();
+    expect(rowOf(root, 'Alice MARTIN').querySelector('.mail-sent')).not.toBeNull();
   });
 
   it('affiche les semaines hors présence et le badge de départ présumé dans toute la population', async () => {

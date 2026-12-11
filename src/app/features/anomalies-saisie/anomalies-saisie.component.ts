@@ -38,6 +38,25 @@ interface MailDraft {
 
 const DEFAULT_WEEKS_BACK = 4;
 const DAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
+const SENT_STORAGE_KEY = 'triskell-tools:anomaly-mails-sent';
+
+/** Coches « mail envoyé » limitées à la session du navigateur (onglet en cours). */
+function readSentIds(): Set<string> {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SENT_STORAGE_KEY) ?? '[]');
+    return new Set(Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSentIds(ids: ReadonlySet<string>): void {
+  try {
+    sessionStorage.setItem(SENT_STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Dégradation gracieuse si le stockage de session est bloqué
+  }
+}
 
 function formatTriShort(tri: string): string {
   return `${tri.slice(6, 8)}/${tri.slice(4, 6)}`;
@@ -69,6 +88,7 @@ export class AnomaliesSaisieComponent {
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedId = signal<string | null>(null);
   protected readonly copied = signal(false);
+  protected readonly sentIds = signal<ReadonlySet<string>>(readSentIds());
 
   private readonly drafts = signal<Record<string, Partial<MailDraft>>>({});
 
@@ -130,16 +150,7 @@ export class AnomaliesSaisieComponent {
 
   protected readonly mailDraft = computed(() => {
     const row = this.selectedRow();
-    if (!row) return null;
-    const generated = buildAnomalyMail(row, this.result().weeks);
-    if (!generated) return null;
-    const edited = this.drafts()[row.id] ?? {};
-    return {
-      name: row.ressource,
-      to: edited.to ?? this.directory.resolveEmail(row.ressource, row.typeRessource),
-      subject: edited.subject ?? generated.subject,
-      body: edited.body ?? generated.body,
-    };
+    return row ? this.draftFor(row) : null;
   });
 
   protected readonly mailtoUrl = computed(() => {
@@ -182,6 +193,31 @@ export class AnomaliesSaisieComponent {
     this.copied.set(false);
   }
 
+  /** Ouvre directement le client mail avec le mail généré ; lien trop long : bascule sur le panneau (copie). */
+  protected sendMail(row: ResourceAnomalyWeeksRow): void {
+    const draft = this.draftFor(row);
+    if (!draft) return;
+    const url = buildMailtoUrl(draft.to, draft.subject, draft.body);
+    if (isMailtoTooLong(url)) {
+      this.selectForMail(row);
+      return;
+    }
+    this.openMailClient(url);
+    this.markSent(row.id);
+  }
+
+  /** Appelé depuis le panneau « Préparer le mail » lors du clic sur « Envoyer le mail ». */
+  protected onPanelSend(): void {
+    const id = this.selectedId();
+    if (id !== null) this.markSent(id);
+  }
+
+  private markSent(id: string): void {
+    const next = new Set(this.sentIds()).add(id);
+    this.sentIds.set(next);
+    writeSentIds(next);
+  }
+
   protected closeMail(): void {
     this.selectedId.set(null);
   }
@@ -212,6 +248,24 @@ export class AnomaliesSaisieComponent {
 
   protected weekRangeLabel(mondayTri: string, fridayTri: string): string {
     return `${formatTriShort(mondayTri)} – ${formatTriShort(fridayTri)}`;
+  }
+
+  private draftFor(row: ResourceAnomalyWeeksRow) {
+    const generated = buildAnomalyMail(row, this.result().weeks);
+    if (!generated) return null;
+    const edited = this.drafts()[row.id] ?? {};
+    return {
+      name: row.ressource,
+      to: edited.to ?? this.directory.resolveEmail(row.ressource, row.typeRessource),
+      subject: edited.subject ?? generated.subject,
+      body: edited.body ?? generated.body,
+    };
+  }
+
+  private openMailClient(url: string): void {
+    const link = document.createElement('a');
+    link.href = url;
+    link.click();
   }
 
   private weekOptionLabel(week: IsoWeek): string {
