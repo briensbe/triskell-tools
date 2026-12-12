@@ -67,6 +67,14 @@
   margin: 0 0.3rem;
 }
 
+.resource-row {
+  cursor: pointer;
+}
+
+.resource-row:hover td {
+  background: var(--color-surface-hover);
+}
+
 .link-button {
   border: 0;
   padding: 0;

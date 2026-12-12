@@ -285,4 +285,26 @@ describe('AnomaliesSaisieComponent', () => {
     expect(anomaliesBtn.textContent).toContain('▼');
     expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
   });
+
+  it('déplie et replie le détail au clic sur une ligne, sans déclencher sur les actions mail', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    const aliceRow = rowOf(root, 'Alice MARTIN');
+
+    expect(root.querySelectorAll('tr.detail-row').length).toBe(0);
+
+    aliceRow.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tr.detail-row').length).toBe(1);
+
+    const mailBtn = aliceRow.querySelector<HTMLButtonElement>('.mail-btn')!;
+    mailBtn.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tr.detail-row').length).toBe(1);
+    expect(root.querySelector('.mail-panel')).not.toBeNull();
+
+    aliceRow.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tr.detail-row').length).toBe(0);
+  });
 });

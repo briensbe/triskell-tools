@@ -130,13 +130,13 @@
           </thead>
           <tbody>
             @for (row of visibleRows(); track row.id) {
-              <tr class="resource-row">
+              <tr class="resource-row" (click)="toggleExpanded(row.id)">
                 <td>
                   <button
                     type="button"
                     class="link-button"
                     [attr.aria-expanded]="expanded().has(row.id)"
-                    (click)="toggleExpanded(row.id)"
+                    (click)="toggleExpanded(row.id); $event.stopPropagation()"
                   >
                     {{ expanded().has(row.id) ? '▾' : '▸' }} {{ row.ressource }}
                   </button>
@@ -180,7 +180,7 @@
                 <td class="num">{{ row.anomalyWeeksCount }}</td>
                 <td>
                   @if (row.anomalyWeeksCount > 0) {
-                    <div class="mail-row-actions">
+                    <div class="mail-row-actions" (click)="$event.stopPropagation()">
                       @if (sentIds().has(row.id)) {
                         <span class="mail-sent" title="Mail envoyé" aria-label="Mail envoyé">✓</span>
                       }
