@@ -24,6 +24,17 @@
   max-height: calc(100vh - 330px);
 }
 
+.data-table th button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .filter-search {
   flex: 1 1 200px;
   max-width: 280px;

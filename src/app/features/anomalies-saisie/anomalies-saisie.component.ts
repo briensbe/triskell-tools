@@ -1,4 +1,5 @@
 import { Component, InjectionToken, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { buildTimesheetAnomalies } from '../../core/aggregators';
 import { ResourceAnomalyWeeksRow } from '../../core/models';
 import { EmailDirectoryService } from '../../core/state/email-directory.service';
@@ -29,6 +30,7 @@ export const ANOMALIES_TODAY = new InjectionToken<() => Date>('ANOMALIES_TODAY',
 });
 
 type AnomalyTypeFilter = 'ALL' | 'INCOMPLETE' | 'NON_SOUMISE';
+type AnomalySortKey = 'ressource' | 'typeRessource' | 'anomalyWeeksCount';
 
 interface MailDraft {
   to: string;
@@ -72,6 +74,7 @@ export class AnomaliesSaisieComponent {
   protected readonly store = inject(TimesheetStore);
   private readonly directory = inject(EmailDirectoryService);
   private readonly today = inject(ANOMALIES_TODAY)();
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   private readonly currentWeek = isoWeekOf(this.today);
   private readonly defaultStart = isoWeekOf(addDays(this.today, -7 * DEFAULT_WEEKS_BACK));
@@ -84,6 +87,8 @@ export class AnomaliesSaisieComponent {
   protected readonly endKey = signal(weekKey(this.currentWeek));
   protected readonly typeFilter = signal<AnomalyTypeFilter>('ALL');
   protected readonly search = signal('');
+  protected readonly sortKey = signal<AnomalySortKey>('ressource');
+  protected readonly sortAscending = signal(true);
   protected readonly showAll = signal(false);
   protected readonly excludeEndOfMission = signal(false);
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -95,6 +100,10 @@ export class AnomaliesSaisieComponent {
 
   constructor() {
     void this.directory.load();
+    const initialSearch = this.route?.snapshot.queryParamMap.get('search')?.trim();
+    if (initialSearch) {
+      this.search.set(initialSearch);
+    }
   }
 
   protected readonly lastExportLabel = computed(() => {
@@ -138,12 +147,16 @@ export class AnomaliesSaisieComponent {
     const filter = this.typeFilter();
     const showAll = this.showAll();
     const needle = this.search().trim().toLowerCase();
-    return this.result().rows.filter((row) => {
-      if (needle && !row.ressource.toLowerCase().includes(needle)) return false;
-      if (filter === 'INCOMPLETE') return row.incompleteWeeksCount > 0;
-      if (filter === 'NON_SOUMISE') return row.unsubmittedWeeksCount > 0;
-      return showAll || row.anomalyWeeksCount > 0;
-    });
+    const key = this.sortKey();
+    const direction = this.sortAscending() ? 1 : -1;
+    return this.result()
+      .rows.filter((row) => {
+        if (needle && !row.ressource.toLowerCase().includes(needle)) return false;
+        if (filter === 'INCOMPLETE') return row.incompleteWeeksCount > 0;
+        if (filter === 'NON_SOUMISE') return row.unsubmittedWeeksCount > 0;
+        return showAll || row.anomalyWeeksCount > 0;
+      })
+      .sort((a, b) => direction * this.compareRows(a, b, key));
   });
 
   protected readonly selectedRow = computed(() => {
@@ -177,6 +190,20 @@ export class AnomaliesSaisieComponent {
 
   protected onSearchInput(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
+  }
+
+  protected sortBy(key: AnomalySortKey): void {
+    if (this.sortKey() === key) {
+      this.sortAscending.update((ascending) => !ascending);
+      return;
+    }
+    this.sortKey.set(key);
+    this.sortAscending.set(true);
+  }
+
+  protected sortIndicator(key: AnomalySortKey): string {
+    if (this.sortKey() !== key) return '';
+    return this.sortAscending() ? ' ▲' : ' ▼';
   }
 
   protected onShowAllChange(event: Event): void {
@@ -279,5 +306,26 @@ export class AnomaliesSaisieComponent {
     const monday = mondayOf(week.year, week.week);
     const range = this.weekRangeLabel(formatTri(monday), formatTri(addDays(monday, 4)));
     return `S${String(week.week).padStart(2, '0')} ${week.year} (${range})`;
+  }
+
+  private compareRows(
+    a: ResourceAnomalyWeeksRow,
+    b: ResourceAnomalyWeeksRow,
+    key: AnomalySortKey
+  ): number {
+    switch (key) {
+      case 'ressource':
+        return a.ressource.localeCompare(b.ressource, 'fr');
+      case 'typeRessource':
+        return (
+          a.typeRessource.localeCompare(b.typeRessource, 'fr') ||
+          a.ressource.localeCompare(b.ressource, 'fr')
+        );
+      case 'anomalyWeeksCount':
+        return (
+          a.anomalyWeeksCount - b.anomalyWeeksCount ||
+          a.ressource.localeCompare(b.ressource, 'fr')
+        );
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ChartConfiguration, LegendItem } from 'chart.js';
 import { buildDashboardAnalytics } from '../../core/aggregators';
 import { TopConsumersDimension } from '../../core/models';
@@ -31,7 +32,7 @@ function truncateLabel(text: string, maxLen = 36): string {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [ChartCanvasComponent, ChartDataTableComponent],
+  imports: [ChartCanvasComponent, ChartDataTableComponent, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -44,6 +45,7 @@ export class DashboardComponent {
   protected readonly statutMode = signal<'ALL' | 'CONSOLIDATED'>('ALL');
   protected readonly topDimension = signal<TopConsumersDimension>('activiteRacine');
   protected readonly excludeNonProductive = signal<boolean>(true);
+  protected readonly radarFilter = signal<'ALL' | 'UNCONSOLIDATED' | 'INCOMPLETE' | 'OVERBOOKED'>('ALL');
 
   protected readonly monthFullLabels = MONTH_FULL_LABELS;
   protected readonly formatDays = formatDays;
@@ -321,6 +323,74 @@ export class DashboardComponent {
   protected readonly internalExternalTable = computed(() =>
     buildInternalExternalTable(this.analytics().monthlyInternalExternal)
   );
+
+  protected readonly radarSummary = computed(() => {
+    const { kpis, anomalies } = this.analytics();
+    const resourcesCount = kpis.totalAnomalyAlerts;
+    const unconsolidatedDays = kpis.unconsolidatedDays;
+    const incompleteDays = kpis.incompleteDaysCount;
+    const overbookedDays = kpis.overbookedDaysCount;
+    const totalDayAnomalies = incompleteDays + overbookedDays;
+
+    const unconsolidatedResources = anomalies.filter((r) => r.unconsolidatedDays > 0).length;
+    const incompleteResources = anomalies.filter((r) => r.incompleteDaysCount > 0).length;
+    const overbookedResources = anomalies.filter((r) => r.overbookedDaysCount > 0).length;
+
+    const conformityPct =
+      kpis.totalAllDays > 0
+        ? Math.max(
+            0,
+            Math.min(100, Math.round(((kpis.totalAllDays - unconsolidatedDays) / kpis.totalAllDays) * 100))
+          )
+        : 100;
+
+    const severity: 'ok' | 'warn' | 'alert' =
+      resourcesCount === 0
+        ? 'ok'
+        : unconsolidatedDays > 10 || totalDayAnomalies > 10 || resourcesCount > 5
+          ? 'alert'
+          : 'warn';
+
+    const weightSum = unconsolidatedDays + incompleteDays + overbookedDays;
+    const unconsolidatedSharePct = weightSum > 0 ? Math.round((unconsolidatedDays / weightSum) * 100) : 0;
+    const incompleteSharePct = weightSum > 0 ? Math.round((incompleteDays / weightSum) * 100) : 0;
+    const overbookedSharePct =
+      weightSum > 0 ? Math.max(0, 100 - unconsolidatedSharePct - incompleteSharePct) : 0;
+
+    return {
+      resourcesCount,
+      unconsolidatedDays,
+      incompleteDays,
+      overbookedDays,
+      totalDayAnomalies,
+      unconsolidatedResources,
+      incompleteResources,
+      overbookedResources,
+      conformityPct,
+      severity,
+      unconsolidatedSharePct,
+      incompleteSharePct,
+      overbookedSharePct,
+    };
+  });
+
+  protected readonly filteredAnomalies = computed(() => {
+    const rows = this.analytics().anomalies;
+    switch (this.radarFilter()) {
+      case 'UNCONSOLIDATED':
+        return rows.filter((r) => r.unconsolidatedDays > 0);
+      case 'INCOMPLETE':
+        return rows.filter((r) => r.incompleteDaysCount > 0);
+      case 'OVERBOOKED':
+        return rows.filter((r) => r.overbookedDaysCount > 0);
+      default:
+        return rows;
+    }
+  });
+
+  protected toggleRadarFilter(kind: 'UNCONSOLIDATED' | 'INCOMPLETE' | 'OVERBOOKED'): void {
+    this.radarFilter.update((current) => (current === kind ? 'ALL' : kind));
+  }
 
   protected onMoisChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;

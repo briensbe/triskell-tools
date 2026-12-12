@@ -127,8 +127,8 @@ describe('AnomaliesSaisieComponent', () => {
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;
 
-    // Tri par nombre de semaines en anomalie décroissant : Carla 4, Alice 3
-    expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
+    // Tri par défaut sur la colonne Ressource croissant : Alice puis Carla
+    expect(names(root)).toEqual(['Alice MARTIN', 'Carla DURAND']);
     expect(root.querySelector('#anomalies-count')?.textContent).toContain(
       '2 ressource(s) en anomalie sur 4'
     );
@@ -257,6 +257,32 @@ describe('AnomaliesSaisieComponent', () => {
     search.value = '';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
+    expect(names(root)).toEqual(['Alice MARTIN', 'Carla DURAND']);
+  });
+
+  it('permet de trier les colonnes Ressource et Anomalies', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(root.querySelectorAll<HTMLButtonElement>('thead th button'));
+    const ressourceBtn = headers.find((b) => b.textContent?.includes('Ressource'))!;
+    const anomaliesBtn = headers.find((b) => b.textContent?.includes('Anomalies'))!;
+
+    expect(ressourceBtn.textContent).toContain('▲');
+    expect(names(root)).toEqual(['Alice MARTIN', 'Carla DURAND']);
+
+    ressourceBtn.click();
+    fixture.detectChanges();
+    expect(ressourceBtn.textContent).toContain('▼');
+    expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
+
+    anomaliesBtn.click();
+    fixture.detectChanges();
+    expect(anomaliesBtn.textContent).toContain('▲');
+    expect(names(root)).toEqual(['Alice MARTIN', 'Carla DURAND']);
+
+    anomaliesBtn.click();
+    fixture.detectChanges();
+    expect(anomaliesBtn.textContent).toContain('▼');
     expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
   });
 });

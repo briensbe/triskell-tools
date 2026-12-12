@@ -116,15 +116,15 @@
         <table class="data-table" id="anomalies-grid">
           <thead>
             <tr>
-              <th>Ressource</th>
-              <th>Type</th>
+              <th><button type="button" (click)="sortBy('ressource')">Ressource{{ sortIndicator('ressource') }}</button></th>
+              <th><button type="button" (click)="sortBy('typeRessource')">Type{{ sortIndicator('typeRessource') }}</button></th>
               @for (week of result().weeks; track week.key) {
                 <th class="num" [title]="week.label">
                   S{{ week.week }}
                   <span class="week-dates">{{ weekRangeLabel(week.mondayTri, week.fridayTri) }}</span>
                 </th>
               }
-              <th class="num">Anomalies</th>
+              <th class="num"><button type="button" (click)="sortBy('anomalyWeeksCount')">Anomalies{{ sortIndicator('anomalyWeeksCount') }}</button></th>
               <th></th>
             </tr>
           </thead>

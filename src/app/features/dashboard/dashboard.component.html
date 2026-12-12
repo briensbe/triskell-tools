@@ -88,10 +88,19 @@
     </article>
 
     <article
-      class="kpi-card"
+      class="kpi-card kpi-card-interactive"
       [class.kpi-card-alert]="analytics().kpis.totalAnomalyAlerts > 0"
     >
-      <span class="kpi-label">Conformité &amp; Anomalies</span>
+      <div class="kpi-header-row">
+        <span class="kpi-label">Conformité &amp; Anomalies</span>
+        <a
+          routerLink="/anomalies-saisie"
+          class="kpi-jump-pill"
+          title="Basculer vers la vue Anomalies de saisie"
+        >
+          Anomalies <span aria-hidden="true">↗</span>
+        </a>
+      </div>
       <strong class="kpi-value">{{ analytics().kpis.totalAnomalyAlerts }} ressource(s)</strong>
       <span class="kpi-sub">
         {{ formatDays(analytics().kpis.unconsolidatedDays) || '0' }} j non consolidés ·
@@ -214,16 +223,124 @@
   </div>
 
   <!-- Radar Conformité & Anomalies -->
-  <article class="table-card">
+  <article class="table-card radar-card" [attr.data-severity]="radarSummary().severity">
     <div class="radar-header">
-      <h2>Radar Conformité &amp; Anomalies</h2>
-      <span class="radar-meta">
-        Temps en statut <code>Booked</code>/<code>Changed</code> ou journées &lt; 1j / &gt; 1j
-      </span>
+      <div class="radar-title-group">
+        <h2>Radar Conformité &amp; Anomalies</h2>
+        <span class="radar-meta">
+          Temps en statut <code>Booked</code>/<code>Changed</code> ou journées &lt; 1j / &gt; 1j
+        </span>
+      </div>
+
+      <a
+        routerLink="/anomalies-saisie"
+        class="radar-cta"
+        title="Basculer vers la vue détaillée des anomalies de saisie et relances"
+      >
+        <span class="radar-cta-dot" aria-hidden="true"></span>
+        <span>Basculer vers Anomalies de saisie</span>
+        @if (radarSummary().resourcesCount > 0) {
+          <span class="radar-cta-badge">{{ radarSummary().resourcesCount }}</span>
+        }
+        <span class="radar-cta-arrow" aria-hidden="true">→</span>
+      </a>
+    </div>
+
+    <!-- Cockpit indicateur -->
+    <div class="radar-cockpit">
+      <div class="radar-beacon-zone">
+        <div class="radar-hero-metric">
+          <div class="radar-hero-top">
+            <strong class="radar-hero-count">{{ radarSummary().resourcesCount }}</strong>
+            <span class="radar-hero-unit">
+              {{ radarSummary().resourcesCount > 1 ? 'ressources en anomalie' : 'ressource en anomalie' }}
+            </span>
+          </div>
+          <div class="radar-hero-sub">
+            <span class="radar-conformity-pill">
+              {{ radarSummary().conformityPct }} % consolidé
+            </span>
+            @if (radarSummary().totalDayAnomalies > 0) {
+              <span class="radar-days-pill">
+                {{ radarSummary().totalDayAnomalies }} journée(s) en écart
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="radar-breakdown-zone">
+        <div class="radar-chips" role="group" aria-label="Filtrer par type d'anomalie">
+          <button
+            type="button"
+            class="radar-chip chip-unconsolidated"
+            [class.chip-active]="radarFilter() === 'UNCONSOLIDATED'"
+            [disabled]="radarSummary().unconsolidatedResources === 0"
+            (click)="toggleRadarFilter('UNCONSOLIDATED')"
+          >
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span class="chip-label">Non consolidé</span>
+            <strong class="chip-value">{{ formatDays(radarSummary().unconsolidatedDays) || '0' }} j</strong>
+            <span class="chip-res">({{ radarSummary().unconsolidatedResources }})</span>
+          </button>
+
+          <button
+            type="button"
+            class="radar-chip chip-incomplete"
+            [class.chip-active]="radarFilter() === 'INCOMPLETE'"
+            [disabled]="radarSummary().incompleteResources === 0"
+            (click)="toggleRadarFilter('INCOMPLETE')"
+          >
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span class="chip-label">Journées &lt; 1 j</span>
+            <strong class="chip-value">{{ radarSummary().incompleteDays }}</strong>
+            <span class="chip-res">({{ radarSummary().incompleteResources }})</span>
+          </button>
+
+          <button
+            type="button"
+            class="radar-chip chip-overbooked"
+            [class.chip-active]="radarFilter() === 'OVERBOOKED'"
+            [disabled]="radarSummary().overbookedResources === 0"
+            (click)="toggleRadarFilter('OVERBOOKED')"
+          >
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span class="chip-label">Sur-saisie &gt; 1 j</span>
+            <strong class="chip-value">{{ radarSummary().overbookedDays }}</strong>
+            <span class="chip-res">({{ radarSummary().overbookedResources }})</span>
+          </button>
+        </div>
+
+        @if (radarSummary().resourcesCount > 0) {
+          <div class="radar-bar" aria-hidden="true" title="Répartition des anomalies">
+            @if (radarSummary().unconsolidatedSharePct > 0) {
+              <span
+                class="radar-bar-seg seg-unconsolidated"
+                [style.width.%]="radarSummary().unconsolidatedSharePct"
+              ></span>
+            }
+            @if (radarSummary().incompleteSharePct > 0) {
+              <span
+                class="radar-bar-seg seg-incomplete"
+                [style.width.%]="radarSummary().incompleteSharePct"
+              ></span>
+            }
+            @if (radarSummary().overbookedSharePct > 0) {
+              <span
+                class="radar-bar-seg seg-overbooked"
+                [style.width.%]="radarSummary().overbookedSharePct"
+              ></span>
+            }
+          </div>
+        }
+      </div>
     </div>
 
     @if (analytics().anomalies.length === 0) {
-      <div class="radar-ok">Aucune anomalie de saisie détectée sur ce périmètre.</div>
+      <div class="radar-ok">
+        <span class="radar-ok-badge" aria-hidden="true">✓</span>
+        Aucune anomalie de saisie détectée sur ce périmètre — conformité à 100 %.
+      </div>
     } @else {
       <div class="table-scroll radar-scroll">
         <table class="data-table">
@@ -235,11 +352,12 @@
               <th class="num">Jours non consolidés (Booked / Changed)</th>
               <th class="num">Journées incomplètes (&lt; 1 j)</th>
               <th class="num">Journées en sur-saisie (&gt; 1 j)</th>
+              <th class="num">Action</th>
             </tr>
           </thead>
           <tbody>
-            @for (row of analytics().anomalies; track row.ressource) {
-              <tr>
+            @for (row of filteredAnomalies(); track row.ressource) {
+              <tr class="radar-row">
                 <td><strong>{{ row.ressource }}</strong></td>
                 <td>{{ row.typeRessource }}</td>
                 <td>{{ row.siteRessource }}</td>
@@ -251,6 +369,16 @@
                 </td>
                 <td class="num" [class.val-warn]="row.overbookedDaysCount > 0">
                   {{ row.overbookedDaysCount > 0 ? row.overbookedDaysCount : '—' }}
+                </td>
+                <td class="num">
+                  <a
+                    class="row-inspect-link"
+                    [routerLink]="['/anomalies-saisie']"
+                    [queryParams]="{ search: row.ressource }"
+                    title="Inspecter les semaines de {{ row.ressource }} dans Anomalies de saisie"
+                  >
+                    Détails <span aria-hidden="true">↗</span>
+                  </a>
                 </td>
               </tr>
             }
