@@ -1,0 +1,853 @@
+<section class="explorer-view">
+  <!-- Barre de filtres alignée sur le Dashboard Pilotage -->
+  <search class="filters-bar" aria-label="Filtres de l'explorateur d'activités">
+    <div class="filter-field">
+      <label for="exp-mois">Période</label>
+      <select
+        id="exp-mois"
+        [value]="moisFilter() === null ? 'ALL' : moisFilter()"
+        (change)="onMoisChange($event)"
+      >
+        <option value="ALL">Année complète</option>
+        @for (m of availableMonths(); track m) {
+          <option [value]="m">{{ m }} — {{ monthFullLabels[m] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="exp-site">Site</label>
+      <select id="exp-site" [value]="siteFilter()" (change)="onSiteChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (s of availableSites(); track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="exp-type">Type de ressource</label>
+      <select id="exp-type" [value]="typeFilter()" (change)="onTypeChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (t of availableResourceTypes(); track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="exp-statut">Statuts feuilles de temps</label>
+      <select
+        id="exp-statut"
+        [value]="statutMode()"
+        (change)="onStatutModeChange($event)"
+      >
+        <option value="ALL">Tous les statuts</option>
+        <option value="CONSOLIDATED">
+          Consolidés uniquement (Submitted + Re-Submitted)
+        </option>
+      </select>
+    </div>
+
+    <div class="checkbox-field">
+      <input
+        id="exp-exclude-np"
+        type="checkbox"
+        [checked]="excludeNonProductive()"
+        (change)="onExcludeNonProductiveChange($event)"
+      />
+      <label for="exp-exclude-np">Exclure « Non productif »</label>
+    </div>
+
+    <div class="filters-spacer"></div>
+
+    <a
+      routerLink="/dashboard"
+      class="back-dashboard-link"
+      title="Retourner au Dashboard Pilotage"
+    >
+      ← Dashboard
+    </a>
+  </search>
+
+  <!-- Onglets de mode internes (Décomposition / Comparaison croisée) -->
+  <div class="mode-bar">
+    <div
+      class="mode-tablist"
+      role="tablist"
+      aria-label="Modes d'analyse de l'explorateur d'activités"
+    >
+      <button
+        type="button"
+        id="tab-drilldown"
+        role="tab"
+        class="mode-tab"
+        [attr.aria-selected]="mode() === 'drilldown'"
+        [tabindex]="mode() === 'drilldown' ? 0 : -1"
+        (click)="setMode('drilldown')"
+        (keydown)="onTabKeydown($event)"
+      >
+        Décomposition (Drill-down)
+      </button>
+      <button
+        type="button"
+        id="tab-compare"
+        role="tab"
+        class="mode-tab"
+        [attr.aria-selected]="mode() === 'compare'"
+        [tabindex]="mode() === 'compare' ? 0 : -1"
+        (click)="setMode('compare')"
+        (keydown)="onTabKeydown($event)"
+      >
+        Comparaison croisée
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== MODE 1 : DÉCOMPOSITION ===================== -->
+  @if (mode() === 'drilldown') {
+    <div
+      class="mode-panel"
+      role="tabpanel"
+      aria-labelledby="tab-drilldown"
+    >
+      <!-- Barre de navigation hiérarchique : entrée + fil d'Ariane + coloration -->
+      <div class="drill-toolbar">
+        <div class="drill-toolbar-left">
+          <div class="segmented-control" role="group" aria-label="Point d'entrée hiérarchique">
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="entryDimension() === 'activiteRacine'"
+              (click)="setEntryDimension('activiteRacine')"
+            >
+              Activité racine
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="entryDimension() === 'chantier'"
+              (click)="setEntryDimension('chantier')"
+            >
+              Chantier
+            </button>
+          </div>
+
+          <nav class="breadcrumb-nav" aria-label="Fil d'Ariane de décomposition">
+            <ol class="breadcrumb-list">
+              <li class="breadcrumb-item">
+                @if (drilldown().path.length === 0) {
+                  <span class="breadcrumb-current" aria-current="page">
+                    {{ rootBreadcrumbLabel() }}
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="breadcrumb-btn"
+                    (click)="navigateBreadcrumb(-1)"
+                  >
+                    {{ rootBreadcrumbLabel() }}
+                  </button>
+                }
+              </li>
+
+              @for (step of drilldown().path; track $index; let last = $last) {
+                <li class="breadcrumb-item">
+                  <span class="breadcrumb-sep" aria-hidden="true">›</span>
+                  @if (last) {
+                    <span class="breadcrumb-current" aria-current="page">
+                      {{ step.value }}
+                    </span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="breadcrumb-btn"
+                      (click)="navigateBreadcrumb($index)"
+                    >
+                      {{ step.value }}
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
+          </nav>
+        </div>
+
+        <div class="drill-toolbar-right">
+          <span class="toolbar-label">Coloration</span>
+          <div class="segmented-control" role="group" aria-label="Coloration des graphiques">
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="colorBy() === 'category'"
+              (click)="setColorBy('category')"
+            >
+              Type d'activité
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="colorBy() === 'resourceType'"
+              (click)="setColorBy('resourceType')"
+            >
+              Interne vs Externe
+            </button>
+          </div>
+        </div>
+      </div>
+
+      @if (drilldown().nodeNotFound) {
+        <div class="alert-banner alert-warning node-missing-banner" role="status">
+          <span>
+            Aucune saisie trouvée pour <strong>{{ currentNodeTitle() }}</strong> sur le
+            périmètre actif (année, unité ou filtres courants).
+          </span>
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="navigateBreadcrumb(-1)"
+          >
+            Revenir à {{ rootBreadcrumbLabel().toLowerCase() }}
+          </button>
+        </div>
+      }
+
+      <!-- 4 cartes KPI du nœud courant -->
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Volume — {{ currentNodeTitle() }}</span>
+          <strong class="kpi-value">
+            {{ formatDaysFixed(drilldown().kpis.totalDays) }} j
+          </strong>
+          <span class="kpi-sub">
+            @if (drilldown().path.length === 0) {
+              100 % du périmètre filtré
+            } @else {
+              {{ drilldown().kpis.shareOfParentPct }} % du parent ·
+              {{ drilldown().kpis.shareOfScopePct }} % du périmètre
+            }
+          </span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Part Build (Lots + Évolutions)</span>
+          <strong class="kpi-value">{{ drilldown().kpis.buildSharePct }} %</strong>
+          <span class="kpi-sub">
+            Build {{ formatDaysFixed(drilldown().kpis.buildDays) }} j · Run/Récurrent
+            {{ drilldown().kpis.runAndRecurrentSharePct }} %
+          </span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Part Externe (ESN)</span>
+          <strong class="kpi-value">{{ drilldown().kpis.externalSharePct }} %</strong>
+          <span class="kpi-sub">
+            {{ formatDaysFixed(drilldown().kpis.externalDays) }} j ·
+            {{ formatEtp(drilldown().kpis.externalEtp) }} ETP (base 206 j)
+          </span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Ressources contributrices</span>
+          <strong class="kpi-value">
+            {{ drilldown().kpis.distinctResourcesCount }} ressource(s)
+          </strong>
+          <span class="kpi-sub">
+            {{ drilldown().children.length }} {{ childLevelPluralLabel().toLowerCase() }}
+            au niveau suivant
+          </span>
+        </article>
+      </div>
+
+      <!-- 2 graphiques : Décomposition des enfants + Évolution mensuelle -->
+      <div class="charts-grid">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2>Décomposition par {{ childLevelLabel() }}</h2>
+              @if (drilldown().children.length > 0 && drilldown().children[0].canDrillFurther) {
+                <span class="panel-hint">Cliquez une barre pour descendre d'un niveau</span>
+              }
+            </div>
+            @if (drilldown().children.length > 10) {
+              <label class="inline-select">
+                <span>Afficher</span>
+                <select
+                  aria-label="Nombre d'éléments affichés dans le graphique"
+                  [value]="drillChartLimit()"
+                  (change)="onDrillChartLimitChange($event)"
+                >
+                  <option [value]="10">Top 10</option>
+                  <option [value]="15">Top 15</option>
+                  <option [value]="25">Top 25</option>
+                  <option [value]="0">Tous ({{ drilldown().children.length }})</option>
+                </select>
+              </label>
+            }
+          </div>
+          <div class="panel-body">
+            @if (visibleDrillChildren().length === 0) {
+              <div class="empty-state">Aucune donnée à décomposer sur ce périmètre.</div>
+            } @else {
+              <app-chart-canvas
+                [config]="drillChildrenChart()"
+                [height]="drillChartHeight()"
+                ariaLabel="Décomposition empilée par enfant du nœud courant"
+              />
+              @if (hiddenDrillChildrenCount() > 0) {
+                <p class="truncation-note">
+                  + {{ hiddenDrillChildrenCount() }} autre(s) élément(s) visible(s) dans le
+                  tableau détaillé ci-dessous.
+                </p>
+              }
+            }
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <h2>Évolution mensuelle — {{ currentNodeTitle() }}</h2>
+          </div>
+          <div class="panel-body">
+            @if (drilldown().kpis.totalDays <= 0) {
+              <div class="empty-state">Aucune saisie mensuelle sur ce périmètre.</div>
+            } @else {
+              <app-chart-canvas
+                [config]="drillMonthlyChart()"
+                [height]="320"
+                ariaLabel="Évolution mensuelle empilée du nœud sélectionné"
+              />
+            }
+          </div>
+        </article>
+      </div>
+
+      <!-- Tableau détaillé triable des enfants -->
+      <article class="table-card">
+        <div class="panel-header">
+          <h2>
+            Détail par {{ childLevelLabel() }} ({{ sortedDrillChildren().length }})
+          </h2>
+        </div>
+
+        <div class="visually-hidden" role="status">{{ drillSortAnnouncement() }}</div>
+
+        @if (sortedDrillChildren().length === 0) {
+          <div class="empty-state">Aucun élément sur ce périmètre.</div>
+        } @else {
+          <div
+            class="table-scroll-region"
+            tabindex="0"
+            role="region"
+            aria-labelledby="drill-table-caption"
+          >
+            <table class="data-table explorer-table">
+              <caption id="drill-table-caption" class="visually-hidden">
+                Décomposition détaillée par {{ childLevelLabel() }} pour {{ currentNodeTitle() }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="num">#</th>
+                  <th
+                    scope="col"
+                    class="sticky-col"
+                    [attr.aria-sort]="getDrillAriaSort('value')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('value', childLevelLabel())"
+                    >
+                      <span>{{ childLevelLabel() }}</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getDrillAriaSort('totalDays')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('totalDays', 'Jours')"
+                    >
+                      <span>Jours</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getDrillAriaSort('shareOfNodePct')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('shareOfNodePct', 'Part')"
+                    >
+                      <span>Part</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getDrillAriaSort('buildSharePct')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('buildSharePct', 'Part Build')"
+                    >
+                      <span>Build %</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getDrillAriaSort('externalSharePct')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('externalSharePct', 'Part Externe')"
+                    >
+                      <span>Externe %</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getDrillAriaSort('distinctResourcesCount')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleDrillSort('distinctResourcesCount', 'Ressources')"
+                    >
+                      <span>Ressources</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col" class="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (child of sortedDrillChildren(); track child.value; let i = $index) {
+                  <tr>
+                    <td class="num num-muted">{{ i + 1 }}</td>
+                    <th scope="row" class="row-header-cell">
+                      <span class="entity-name">{{ child.value }}</span>
+                      @if (child.code) {
+                        <span class="code-pill">{{ child.code }}</span>
+                      }
+                    </th>
+                    <td class="num total-col">{{ formatDaysFixed(child.totalDays) }} j</td>
+                    <td class="num">{{ child.shareOfNodePct }} %</td>
+                    <td class="num">{{ child.buildSharePct }} %</td>
+                    <td class="num">{{ child.externalSharePct }} %</td>
+                    <td class="num">{{ child.distinctResourcesCount }}</td>
+                    <td class="num">
+                      <div class="actions-cell">
+                        @if (child.canDrillFurther) {
+                          <button
+                            type="button"
+                            class="row-action-btn"
+                            (click)="drillInto(child.value)"
+                          >
+                            Descendre <span aria-hidden="true">↘</span>
+                          </button>
+                        }
+                        @if (drilldown().childLevel === 'ressource') {
+                          <a
+                            class="row-action-link"
+                            [routerLink]="['/mon-espace']"
+                            [queryParams]="{ ressource: child.value }"
+                            title="Ouvrir Mon Espace pour {{ child.value }}"
+                          >
+                            Mon Espace <span aria-hidden="true">↗</span>
+                          </a>
+                        }
+                        <a
+                          class="row-action-link row-action-secondary"
+                          [routerLink]="['/synthese-feuille-temps']"
+                          [queryParams]="{ search: child.value }"
+                          title="Filtrer Synthèse Feuille de Temps sur {{ child.value }}"
+                        >
+                          Feuille de temps <span aria-hidden="true">↗</span>
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="total-row">
+                  <td class="num"></td>
+                  <th scope="row" class="row-header-cell footer-row-header">Total</th>
+                  <td class="num">{{ formatDaysFixed(drilldown().kpis.totalDays) }} j</td>
+                  <td class="num">100 %</td>
+                  <td class="num">{{ drilldown().kpis.buildSharePct }} %</td>
+                  <td class="num">{{ drilldown().kpis.externalSharePct }} %</td>
+                  <td class="num">{{ drilldown().kpis.distinctResourcesCount }}</td>
+                  <td class="num"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      </article>
+    </div>
+  }
+
+  <!-- ===================== MODE 2 : COMPARAISON CROISÉE ===================== -->
+  @if (mode() === 'compare') {
+    <div
+      class="mode-panel"
+      role="tabpanel"
+      aria-labelledby="tab-compare"
+    >
+      <!-- Contrôles de croisement multi-dimensions -->
+      <div class="compare-toolbar">
+        <div class="compare-axis-group">
+          <div class="filter-field">
+            <label for="cmp-row-dim">Axe principal (lignes)</label>
+            <select
+              id="cmp-row-dim"
+              [value]="primaryDimension()"
+              (change)="onPrimaryDimensionChange($event)"
+            >
+              @for (opt of primaryDimensions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+
+          <span class="axis-cross" aria-hidden="true">×</span>
+
+          <div class="filter-field">
+            <label for="cmp-col-dim">Axe de comparaison (colonnes)</label>
+            <select
+              id="cmp-col-dim"
+              [value]="secondaryDimension()"
+              (change)="onSecondaryDimensionChange($event)"
+            >
+              @for (opt of secondaryDimensions; track opt.value) {
+                <option
+                  [value]="opt.value"
+                  [disabled]="opt.value === primaryDimension()"
+                >
+                  {{ opt.label }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="compare-controls-right">
+          <div class="control-cluster">
+            <span class="toolbar-label">Portée</span>
+            <div class="segmented-control" role="group" aria-label="Nombre de lignes comparées">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="selectedPrimaryValues().length === 0 && scopeLimit() === 'top10'"
+                (click)="setScopeLimit('top10')"
+              >
+                Top 10
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="selectedPrimaryValues().length === 0 && scopeLimit() === 'top20'"
+                (click)="setScopeLimit('top20')"
+              >
+                Top 20
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="selectedPrimaryValues().length === 0 && scopeLimit() === 'all'"
+                (click)="setScopeLimit('all')"
+              >
+                Tous ({{ comparison().totalPrimaryCount }})
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn"
+            [class.btn-primary]="selectedPrimaryValues().length > 0"
+            [attr.aria-expanded]="selectionPanelOpen()"
+            (click)="toggleSelectionPanel()"
+          >
+            Sélection ciblée
+            @if (selectedPrimaryValues().length > 0) {
+              <span class="pill-count">{{ selectedPrimaryValues().length }}</span>
+            }
+          </button>
+
+          <div class="control-cluster">
+            <span class="toolbar-label">Échelle</span>
+            <div class="segmented-control" role="group" aria-label="Échelle de comparaison">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="scale() === 'days'"
+                (click)="setScale('days')"
+              >
+                Jours
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="scale() === 'pct'"
+                (click)="setScale('pct')"
+              >
+                100 %
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panneau de sous-sélection manuelle (comparaison côte à côte ciblée) -->
+      @if (selectionPanelOpen()) {
+        <div class="selection-drawer">
+          <div class="selection-drawer-header">
+            <input
+              type="search"
+              class="selection-search"
+              [value]="primarySearch()"
+              (input)="onPrimarySearchInput($event)"
+              placeholder="Filtrer {{ primaryDimensionLabel().toLowerCase() }}…"
+              aria-label="Filtrer les éléments à comparer"
+            />
+            <div class="selection-drawer-actions">
+              <span class="selection-meta">
+                {{ selectedPrimaryValues().length }} sélectionné(s) sur
+                {{ comparison().availablePrimaryValues.length }}
+              </span>
+              @if (selectedPrimaryValues().length > 0) {
+                <button
+                  type="button"
+                  class="btn btn-ghost"
+                  (click)="clearPrimarySelection()"
+                >
+                  Effacer la sélection
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="selection-grid">
+            @for (item of filteredAvailablePrimary(); track item.value) {
+              <label class="selection-item">
+                <input
+                  type="checkbox"
+                  [checked]="selectedPrimarySet().has(item.value)"
+                  (change)="togglePrimaryValueSelection(item.value)"
+                />
+                <span class="selection-item-label">{{ item.value }}</span>
+                <span class="selection-item-days">
+                  {{ formatDaysFixed(item.totalDays) }} j
+                </span>
+              </label>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Graphique barres empilées synchronisé -->
+      <article class="panel-card">
+        <div class="panel-header">
+          <h2>
+            {{ primaryDimensionLabel() }} × {{ secondaryDimensionLabel() }}
+            ({{ scale() === 'pct' ? 'base 100 %' : 'en jours' }})
+          </h2>
+          <span class="panel-hint">
+            {{ sortedComparisonRows().length }} ligne(s) ·
+            {{ formatDaysFixed(comparison().grandTotalDays) }} j au total
+          </span>
+        </div>
+        <div class="panel-body">
+          @if (sortedComparisonRows().length === 0) {
+            <div class="empty-state">Aucune donnée à comparer sur ce périmètre.</div>
+          } @else {
+            <app-chart-canvas
+              [config]="comparisonChart()"
+              [height]="comparisonChartHeight()"
+              ariaLabel="Graphique comparatif en barres empilées multi-dimensions"
+            />
+          }
+        </div>
+      </article>
+
+      <!-- Matrice Heatmap native -->
+      <article class="table-card">
+        <div class="panel-header">
+          <h2>
+            Matrice Heatmap — {{ primaryDimensionLabel() }} × {{ secondaryDimensionLabel() }}
+          </h2>
+          <span class="panel-hint">
+            Cliquez sur une colonne pour trier · intensité proportionnelle aux
+            {{ scale() === 'pct' ? 'parts (%)' : 'jours' }}
+          </span>
+        </div>
+
+        <div class="visually-hidden" role="status">{{ heatmapSortAnnouncement() }}</div>
+
+        @if (sortedComparisonRows().length === 0) {
+          <div class="empty-state">Aucune donnée dans la matrice sur ce périmètre.</div>
+        } @else {
+          <div
+            class="table-scroll-region heatmap-scroll"
+            tabindex="0"
+            role="region"
+            aria-labelledby="heatmap-table-caption"
+          >
+            <table class="data-table explorer-table heatmap-table">
+              <caption id="heatmap-table-caption" class="visually-hidden">
+                Matrice croisée {{ primaryDimensionLabel() }} par {{ secondaryDimensionLabel() }}
+              </caption>
+              <thead>
+                <tr>
+                  <th
+                    scope="col"
+                    class="sticky-col"
+                    [attr.aria-sort]="getHeatmapAriaSort('__label__')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      aria-description="Triable"
+                      (click)="toggleHeatmapSort('__label__', primaryDimensionLabel())"
+                    >
+                      <span>{{ primaryDimensionLabel() }}</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+
+                  @for (col of comparison().columns; track col.key) {
+                    <th
+                      scope="col"
+                      class="num"
+                      [attr.aria-sort]="getHeatmapAriaSort(col.key)"
+                    >
+                      <button
+                        type="button"
+                        class="sort-btn sort-btn-num"
+                        aria-description="Triable"
+                        (click)="toggleHeatmapSort(col.key, col.label)"
+                      >
+                        <span>{{ col.label }}</span>
+                        <span class="sort-arrow" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                  }
+
+                  <th
+                    scope="col"
+                    class="num"
+                    [attr.aria-sort]="getHeatmapAriaSort('__total__')"
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn sort-btn-num"
+                      aria-description="Triable"
+                      (click)="toggleHeatmapSort('__total__', 'Total')"
+                    >
+                      <span>Total (j)</span>
+                      <span class="sort-arrow" aria-hidden="true"></span>
+                    </button>
+                  </th>
+
+                  @if (hasAnyDecomposableRow() || primaryDimension() === 'ressource') {
+                    <th scope="col" class="num">Action</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of sortedComparisonRows(); track row.value) {
+                  <tr>
+                    <th scope="row" class="row-header-cell">
+                      <span class="entity-name">{{ row.value }}</span>
+                      @if (row.code) {
+                        <span class="code-pill">{{ row.code }}</span>
+                      }
+                    </th>
+
+                    @for (col of comparison().columns; track col.key) {
+                      <td
+                        class="num heat-cell"
+                        [class.heat-cell-empty]="(row.cellsDays[col.key] ?? 0) <= 0"
+                        [class.heat-cell-dark]="getHeatIntensity(row, col.key) > 0.55"
+                        [style.--heat-intensity]="getHeatIntensity(row, col.key)"
+                        [attr.title]="getHeatmapCellTitle(row, col.key, col.label)"
+                      >
+                        {{ formatHeatmapCell(row, col.key) }}
+                      </td>
+                    }
+
+                    <td class="num total-col">
+                      {{ formatDaysFixed(row.totalDays) }}
+                    </td>
+
+                    @if (hasAnyDecomposableRow() || primaryDimension() === 'ressource') {
+                      <td class="num">
+                        <div class="actions-cell">
+                          @if (row.canDecompose) {
+                            <button
+                              type="button"
+                              class="row-action-btn"
+                              (click)="decomposeFromComparison(row)"
+                              title="Basculer en mode Décomposition sur {{ row.value }}"
+                            >
+                              Décomposer <span aria-hidden="true">↘</span>
+                            </button>
+                          } @else if (primaryDimension() === 'ressource') {
+                            <a
+                              class="row-action-link"
+                              [routerLink]="['/mon-espace']"
+                              [queryParams]="{ ressource: row.value }"
+                            >
+                              Mon Espace <span aria-hidden="true">↗</span>
+                            </a>
+                          }
+                        </div>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="total-row">
+                  <th scope="row" class="row-header-cell footer-row-header">
+                    Total ({{ sortedComparisonRows().length }})
+                  </th>
+                  @for (col of comparison().columns; track col.key) {
+                    <td class="num">{{ formatDaysFixed(col.totalDays) }}</td>
+                  }
+                  <td class="num">{{ formatDaysFixed(comparison().grandTotalDays) }}</td>
+                  @if (hasAnyDecomposableRow() || primaryDimension() === 'ressource') {
+                    <td class="num"></td>
+                  }
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      </article>
+    </div>
+  }
+</section>

@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { buildFeuilleTemps } from '../../core/aggregators';
 import { FeuilleTempsLevel, FeuilleTempsTreeNode } from '../../core/models';
 import { TimesheetStore } from '../../core/state/timesheet.store';
@@ -63,6 +64,7 @@ interface FlattenedRow {
 })
 export class SyntheseFeuilleTempsComponent implements OnDestroy {
   private readonly store = inject(TimesheetStore);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly scrollContainer = viewChild<ElementRef<HTMLDivElement>>('tableScroll');
   private pendingRafId: number | null = null;
   private scrollRafId: number | null = null;
@@ -81,6 +83,13 @@ export class SyntheseFeuilleTempsComponent implements OnDestroy {
   private readonly viewportHeight = signal<number>(720);
 
   constructor() {
+    const initialSearch = this.route?.snapshot.queryParamMap
+      .get('search')
+      ?.trim();
+    if (initialSearch) {
+      this.searchFilter.set(initialSearch);
+    }
+
     effect(() => {
       const available = this.result().availableMonths;
       const selected = this.moisFilter();

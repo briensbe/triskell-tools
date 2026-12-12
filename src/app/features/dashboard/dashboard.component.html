@@ -160,23 +160,33 @@
     <article class="chart-card">
       <div class="chart-card-header">
         <h2>Top 10 consommateurs (hors absences)</h2>
-        <div class="segmented-control" role="group" aria-label="Dimension du Top 10">
-          <button
-            type="button"
-            class="seg-btn"
-            [class.seg-active]="topDimension() === 'activiteRacine'"
-            (click)="setTopDimension('activiteRacine')"
+        <div class="chart-header-controls">
+          <div class="segmented-control" role="group" aria-label="Dimension du Top 10">
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="topDimension() === 'activiteRacine'"
+              (click)="setTopDimension('activiteRacine')"
+            >
+              Activité racine
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="topDimension() === 'chantier'"
+              (click)="setTopDimension('chantier')"
+            >
+              Chantier
+            </button>
+          </div>
+          <a
+            class="kpi-jump-pill"
+            [routerLink]="['/explorateur-activites']"
+            [queryParams]="buildExplorerQueryParams()"
+            title="Ouvrir l'Explorateur d'activités avec les filtres actifs"
           >
-            Activité racine
-          </button>
-          <button
-            type="button"
-            class="seg-btn"
-            [class.seg-active]="topDimension() === 'chantier'"
-            (click)="setTopDimension('chantier')"
-          >
-            Chantier
-          </button>
+            Explorer tout <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </div>
       <div class="chart-card-body">

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { ChartDataTableComponent } from './chart-data-table.component';
 import {
@@ -91,5 +92,40 @@ describe('ChartDataTableComponent & builders', () => {
     expect(colHeaders.length).toBe(3);
     expect(rowHeaders.length).toBe(5);
     expect(footerRowHeader?.textContent?.trim()).toBe('Total');
+  });
+
+  it('rend une colonne d action avec RouterLink lorsque les lignes définissent action', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ChartDataTableComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ChartDataTableComponent);
+    const model = buildTopConsumersTable(
+      [{ label: 'Migration Core', code: 'MC', days: 25, sharePct: 50 }],
+      'Activité racine',
+      (item) => ({
+        label: 'Explorer',
+        routerLink: ['/explorateur-activites'],
+        queryParams: { mode: 'drilldown', dim: 'activiteRacine', val: item.label },
+      })
+    );
+
+    fixture.componentRef.setInput('detailsId', 'test-action-table');
+    fixture.componentRef.setInput('caption', 'Top consommateurs');
+    fixture.componentRef.setInput('columns', model.columns);
+    fixture.componentRef.setInput('rows', model.rows);
+    fixture.componentRef.setInput('footerRow', model.footerRow);
+    fixture.componentRef.setInput('defaultOpen', true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const colHeaders = el.querySelectorAll('thead th[scope="col"]');
+    const link = el.querySelector('tbody a.table-action-link') as HTMLAnchorElement | null;
+
+    expect(colHeaders.length).toBe(5);
+    expect(link?.textContent).toContain('Explorer');
+    expect(link?.getAttribute('href')).toContain('/explorateur-activites');
+    expect(link?.getAttribute('href')).toContain('val=Migration%20Core');
   });
 });

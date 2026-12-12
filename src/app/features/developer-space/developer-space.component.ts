@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ChartConfiguration } from 'chart.js';
 import { buildDeveloperWorkspace } from '../../core/aggregators';
 import { CalendarDayCell } from '../../core/models';
@@ -41,6 +42,7 @@ function writeStoredResource(value: string): void {
 })
 export class DeveloperSpaceComponent {
   private readonly store = inject(TimesheetStore);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   protected readonly selectedResource = signal<string>(readStoredResource());
   protected readonly moisFilter = signal<number | null>(null);
@@ -70,6 +72,13 @@ export class DeveloperSpaceComponent {
   });
 
   constructor() {
+    const initialResource = this.route?.snapshot.queryParamMap
+      .get('ressource')
+      ?.trim();
+    if (initialResource) {
+      this.selectedResource.set(initialResource);
+    }
+
     effect(() => {
       const activeYear = this.store.activeYear();
       const meta = this.store.metadata();

@@ -11,6 +11,14 @@ export const routes: Routes = [
     title: 'Dashboard Pilotage — Triskell Tools',
   },
   {
+    path: 'explorateur-activites',
+    loadComponent: () =>
+      import('./features/activity-explorer/activity-explorer.component').then(
+        (m) => m.ActivityExplorerComponent
+      ),
+    title: "Explorateur d'activités — Triskell Tools",
+  },
+  {
     path: 'mon-service',
     loadComponent: () =>
       import('./features/service-team/service-team.component').then(

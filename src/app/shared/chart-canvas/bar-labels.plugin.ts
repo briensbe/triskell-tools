@@ -1,16 +1,16 @@
 import { BarElement, ChartType, Plugin } from 'chart.js';
 import { pickContrastTextColor } from './doughnut-labels.plugin';
 
-export type BarLabelMode = 'percent' | 'value';
+export type BarLabelMode = 'percent' | 'value' | 'stackedTotal';
 
 export interface BarLabelsOptions {
-  /** Mode d'affichage : pourcentage dans la pile ('percent') ou valeur brute ('value'). */
+  /** Mode d'affichage : pourcentage dans la pile ('percent'), valeur brute ('value') ou total de pile + segments ('stackedTotal'). */
   mode: BarLabelMode;
   /** Seuil minimal en % (mode 'percent') en dessous duquel le libellé n'est pas tracé. */
   minPct?: number;
   /** Hauteur minimale en px d'un segment vertical pour afficher son libellé. */
   minBarHeight?: number;
-  /** Formateur personnalisé pour le mode 'value'. */
+  /** Formateur personnalisé pour les modes 'value' et 'stackedTotal'. */
   formatValue?: (value: number) => string;
 }
 
@@ -75,6 +75,121 @@ export function createBarLabelsPlugin(
       const { ctx, chartArea } = chart;
       const fontFamily = "'Inter', 'Segoe UI', system-ui, sans-serif";
 
+      if (mode === 'stackedTotal' && isHorizontal) {
+        const maxLen = datasets.reduce(
+          (acc, ds) => Math.max(acc, ds.data.length),
+          0
+        );
+
+        ctx.save();
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < maxLen; i++) {
+          let total = 0;
+          let rightmostEdge = chartArea.left;
+          let centerY: number | null = null;
+          let lastSegWidth = 0;
+          let lastSegBg = '#64748b';
+          const visibleSegments: Array<{
+            val: number;
+            left: number;
+            width: number;
+            y: number;
+            bg: string;
+          }> = [];
+
+          for (let dsIdx = 0; dsIdx < datasets.length; dsIdx++) {
+            if (!chart.isDatasetVisible(dsIdx)) continue;
+            const val = Number(datasets[dsIdx].data[i] ?? 0);
+            if (!Number.isFinite(val) || val <= 0) continue;
+
+            const meta = chart.getDatasetMeta(dsIdx);
+            const element = meta?.data?.[i];
+            if (!(element instanceof BarElement)) continue;
+
+            const props = element.getProps(['x', 'y', 'base'], true);
+            if (props.x === null || props.y === null || props.base === null) {
+              continue;
+            }
+
+            const left = Math.min(props.x, props.base);
+            const right = Math.max(props.x, props.base);
+            const width = right - left;
+            const bg = resolveBackgroundColor(datasets[dsIdx].backgroundColor, i);
+
+            total += val;
+            centerY = props.y;
+            if (right >= rightmostEdge) {
+              rightmostEdge = right;
+              lastSegWidth = width;
+              lastSegBg = bg;
+            }
+            visibleSegments.push({ val, left, width, y: props.y, bg });
+          }
+
+          if (total <= 0 || centerY === null) continue;
+
+          const padding = 6;
+          const totalLabel = formatValue(total);
+          const maxRight =
+            typeof chart.width === 'number' && chart.width > 0
+              ? chart.width - 4
+              : chartArea.right + 4;
+
+          if (visibleSegments.length === 1) {
+            // Barre mono-segment : même règle que Top 10 consommateurs
+            // (dans la barre aligné à droite si la place suffit, sinon à côté à droite)
+            const seg = visibleSegments[0];
+            ctx.font = `600 11px ${fontFamily}`;
+            const totalWidth = ctx.measureText(totalLabel).width;
+
+            if (seg.width >= totalWidth + padding * 2) {
+              ctx.textAlign = 'right';
+              ctx.fillStyle = pickContrastTextColor(seg.bg);
+              ctx.fillText(totalLabel, rightmostEdge - padding, centerY);
+            } else {
+              const outsideX = rightmostEdge + padding;
+              if (outsideX + totalWidth <= maxRight) {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#162032';
+                ctx.fillText(totalLabel, outsideX, centerY);
+              }
+            }
+            continue;
+          }
+
+          // Barre multi-segments : valeur centrée dans chaque segment assez large
+          ctx.font = `600 10px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          for (const seg of visibleSegments) {
+            const segLabel = formatValue(seg.val);
+            const segTextWidth = ctx.measureText(segLabel).width;
+            if (seg.width >= segTextWidth + 10) {
+              ctx.fillStyle = pickContrastTextColor(seg.bg);
+              ctx.fillText(segLabel, seg.left + seg.width / 2, seg.y);
+            }
+          }
+
+          // Et total de la pile à droite de la barre (sans ambiguïté avec le dernier segment)
+          ctx.font = `700 11px ${fontFamily}`;
+          const totalWidth = ctx.measureText(totalLabel).width;
+          const outsideX = rightmostEdge + padding;
+
+          if (outsideX + totalWidth <= maxRight) {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#162032';
+            ctx.fillText(totalLabel, outsideX, centerY);
+          } else if (lastSegWidth >= totalWidth + padding * 2) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = pickContrastTextColor(lastSegBg);
+            ctx.fillText(totalLabel, rightmostEdge - padding, centerY);
+          }
+        }
+
+        ctx.restore();
+        return;
+      }
+
       // En mode 'percent', pré-calculer le total visible par index (colonne/barre empilée)
       const stackTotals: number[] = [];
       if (mode === 'percent') {
@@ -137,6 +252,7 @@ export function createBarLabelsPlugin(
 
           if (isHorizontal) {
             const barWidth = Math.abs(props.x - props.base);
+            const leftEdge = Math.min(props.x, props.base);
             const rightEdge = Math.max(props.x, props.base);
             const centerY = props.y;
             const fontSize = 11;
@@ -145,7 +261,13 @@ export function createBarLabelsPlugin(
             const textWidth = ctx.measureText(labelText).width;
             const insidePadding = 6;
 
-            if (barWidth >= textWidth + insidePadding * 2) {
+            if (mode === 'percent') {
+              if (barWidth >= textWidth + 8) {
+                ctx.textAlign = 'center';
+                ctx.fillStyle = pickContrastTextColor(bg);
+                ctx.fillText(labelText, leftEdge + barWidth / 2, centerY);
+              }
+            } else if (barWidth >= textWidth + insidePadding * 2) {
               ctx.textAlign = 'right';
               ctx.fillStyle = pickContrastTextColor(bg);
               ctx.fillText(labelText, rightEdge - insidePadding, centerY);

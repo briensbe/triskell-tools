@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ChartConfiguration, LegendItem } from 'chart.js';
 import { buildDashboardAnalytics } from '../../core/aggregators';
 import { TopConsumersDimension } from '../../core/models';
@@ -38,6 +38,7 @@ function truncateLabel(text: string, maxLen = 36): string {
 })
 export class DashboardComponent {
   private readonly store = inject(TimesheetStore);
+  private readonly router = inject(Router);
 
   protected readonly moisFilter = signal<number | null>(null);
   protected readonly siteFilter = signal<string>('ALL');
@@ -246,6 +247,21 @@ export class DashboardComponent {
         indexAxis: 'y',
         responsive: true,
         maintainAspectRatio: false,
+        onHover: (event, elements) => {
+          const target = event.native?.target as HTMLCanvasElement | null;
+          if (target) {
+            target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+          }
+        },
+        onClick: (_event, elements) => {
+          const idx = elements[0]?.index;
+          if (idx === undefined) return;
+          const item = items[idx];
+          if (!item) return;
+          void this.router.navigate(['/explorateur-activites'], {
+            queryParams: this.buildExplorerQueryParams(item.label),
+          });
+        },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -261,6 +277,7 @@ export class DashboardComponent {
                   ? `${formatDaysFixed(item.days)} j (${item.sharePct} %)`
                   : '';
               },
+              afterLabel: () => 'Cliquer pour décomposer ↗',
             },
           },
         },
@@ -316,7 +333,13 @@ export class DashboardComponent {
   protected readonly topConsumersTable = computed(() =>
     buildTopConsumersTable(
       this.analytics().topConsumers,
-      this.topDimension() === 'activiteRacine' ? 'Activité racine' : 'Chantier'
+      this.topDimension() === 'activiteRacine' ? 'Activité racine' : 'Chantier',
+      (item) => ({
+        label: 'Explorer',
+        routerLink: ['/explorateur-activites'],
+        queryParams: this.buildExplorerQueryParams(item.label),
+        title: `Décomposer « ${item.label} » dans l'Explorateur d'activités`,
+      })
     )
   );
 
@@ -416,5 +439,35 @@ export class DashboardComponent {
 
   protected onExcludeNonProductiveChange(event: Event): void {
     this.excludeNonProductive.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected buildExplorerQueryParams(
+    value?: string
+  ): Record<string, string | number | null> {
+    const params: Record<string, string | number | null> = {
+      mode: 'drilldown',
+      dim: this.topDimension(),
+      excludeNp: this.excludeNonProductive() ? '1' : '0',
+    };
+    if (value !== undefined) {
+      params['val'] = value;
+    }
+    const mois = this.moisFilter();
+    if (mois !== null) {
+      params['mois'] = mois;
+    }
+    const site = this.siteFilter();
+    if (site !== 'ALL') {
+      params['site'] = site;
+    }
+    const type = this.typeFilter();
+    if (type !== 'ALL') {
+      params['type'] = type;
+    }
+    const statut = this.statutMode();
+    if (statut !== 'ALL') {
+      params['statut'] = statut;
+    }
+    return params;
   }
 }

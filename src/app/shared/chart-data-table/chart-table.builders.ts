@@ -5,7 +5,11 @@ import {
   TopConsumerItem,
 } from '../../core/models';
 import { MONTH_FULL_LABELS, formatDaysFixed } from '../../core/utils/format.utils';
-import { ChartTableColumn, ChartTableRow } from './chart-data-table.component';
+import {
+  ChartTableColumn,
+  ChartTableRow,
+  ChartTableRowAction,
+} from './chart-data-table.component';
 
 export interface ChartTableModel {
   columns: readonly ChartTableColumn[];
@@ -138,7 +142,8 @@ export function buildActivityMixTable(
 
 export function buildTopConsumersTable(
   items: readonly TopConsumerItem[],
-  dimensionLabel: string
+  dimensionLabel: string,
+  buildRowAction?: (item: TopConsumerItem) => ChartTableRowAction | undefined
 ): ChartTableModel {
   const columns: readonly ChartTableColumn[] = [
     { key: 'rank', label: '#', align: 'right' },
@@ -153,6 +158,7 @@ export function buildTopConsumersTable(
   const rows: ChartTableRow[] = items.map((item, idx) => {
     sumDays += item.days;
     sumShare += item.sharePct;
+    const action = buildRowAction?.(item);
     return {
       id: `${idx}-${item.code || item.label}`,
       cells: {
@@ -161,6 +167,7 @@ export function buildTopConsumersTable(
         days: formatCellDays(item.days),
         share: `${item.sharePct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`,
       },
+      ...(action ? { action } : {}),
     };
   });
 

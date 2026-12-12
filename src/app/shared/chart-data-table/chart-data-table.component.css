@@ -133,6 +133,30 @@
   text-align: center;
 }
 
+.table-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.table-action-link:hover {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.table-action-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .visually-hidden {
   position: absolute !important;
   clip-path: inset(50%) !important;

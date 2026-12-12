@@ -56,6 +56,9 @@
                   {{ col.label }}
                 </th>
               }
+              @if (hasRowActions()) {
+                <th scope="col" class="num">{{ actionColumnLabel() }}</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -76,6 +79,20 @@
                     </td>
                   }
                 }
+                @if (hasRowActions()) {
+                  <td class="num">
+                    @if (row.action; as act) {
+                      <a
+                        class="table-action-link"
+                        [routerLink]="act.routerLink"
+                        [queryParams]="act.queryParams"
+                        [attr.title]="act.title ?? null"
+                      >
+                        {{ act.label }} <span aria-hidden="true">↗</span>
+                      </a>
+                    }
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -92,6 +109,9 @@
                       {{ footer.cells[col.key] }}
                     </td>
                   }
+                }
+                @if (hasRowActions()) {
+                  <td class="num"></td>
                 }
               </tr>
             </tfoot>
