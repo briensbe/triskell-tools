@@ -83,6 +83,7 @@ export class AnomaliesSaisieComponent {
   protected readonly startKey = signal(weekKey(this.defaultStart));
   protected readonly endKey = signal(weekKey(this.currentWeek));
   protected readonly typeFilter = signal<AnomalyTypeFilter>('ALL');
+  protected readonly search = signal('');
   protected readonly showAll = signal(false);
   protected readonly excludeEndOfMission = signal(false);
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -136,7 +137,9 @@ export class AnomaliesSaisieComponent {
   protected readonly visibleRows = computed(() => {
     const filter = this.typeFilter();
     const showAll = this.showAll();
+    const needle = this.search().trim().toLowerCase();
     return this.result().rows.filter((row) => {
+      if (needle && !row.ressource.toLowerCase().includes(needle)) return false;
       if (filter === 'INCOMPLETE') return row.incompleteWeeksCount > 0;
       if (filter === 'NON_SOUMISE') return row.unsubmittedWeeksCount > 0;
       return showAll || row.anomalyWeeksCount > 0;
@@ -170,6 +173,10 @@ export class AnomaliesSaisieComponent {
 
   protected onTypeChange(event: Event): void {
     this.typeFilter.set((event.target as HTMLSelectElement).value as AnomalyTypeFilter);
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.search.set((event.target as HTMLInputElement).value);
   }
 
   protected onShowAllChange(event: Event): void {

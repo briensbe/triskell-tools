@@ -58,20 +58,23 @@ interface PresenceWindow {
 }
 
 function buildColumns(options: TimesheetAnomaliesOptions): AnomalyWeekColumn[] {
-  const todayWeekKey = weekKey(isoWeekOf(options.today));
+  const todayTri = formatTri(options.today);
   return listWeeks(options.startWeek, options.endWeek).map((w) => {
     const monday = mondayOf(w.year, w.week);
     const key = weekKey(w);
+    const mondayTri = formatTri(monday);
+    const fridayTri = formatTri(addDays(monday, 4));
     let timing: AnomalyWeekTiming;
-    if (key === todayWeekKey) timing = 'current';
-    else timing = key < todayWeekKey ? 'past' : 'future';
+    if (todayTri > fridayTri) timing = 'past';
+    else if (todayTri < mondayTri) timing = 'future';
+    else timing = 'current';
     return {
       key,
       year: w.year,
       week: w.week,
       label: `S${String(w.week).padStart(2, '0')} ${w.year}`,
-      mondayTri: formatTri(monday),
-      fridayTri: formatTri(addDays(monday, 4)),
+      mondayTri,
+      fridayTri,
       sundayTri: formatTri(addDays(monday, 6)),
       timing,
     };
@@ -152,7 +155,8 @@ export function buildTimesheetAnomalies(
 ): TimesheetAnomaliesResult {
   const weeks = buildColumns(options);
   const weekKeys = new Set(weeks.map((w) => w.key));
-  const lastPastWeek = isoWeekOf(addDays(options.today, -7));
+  const todayDow = (options.today.getDay() + 6) % 7; // lundi = 0, samedi = 5, dimanche = 6
+  const lastPastWeek = isoWeekOf(todayDow >= 5 ? options.today : addDays(options.today, -7));
 
   // Années civiles couvertes par la période (lundi et dimanche de chaque semaine)
   const coveredYears = new Set<number>();

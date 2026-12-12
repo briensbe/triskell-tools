@@ -17,6 +17,16 @@
     </div>
   } @else {
     <div class="filters-bar">
+      <div class="filter-field filter-search">
+        <label for="anomalies-search">Ressource</label>
+        <input
+          id="anomalies-search"
+          type="search"
+          placeholder="Filtrer par ressource…"
+          [value]="search()"
+          (input)="onSearchInput($event)"
+        />
+      </div>
       <div class="filter-field">
         <label for="anomalies-start">Semaine de début</label>
         <select id="anomalies-start" [value]="startKey()" (change)="onStartChange($event)">

@@ -117,6 +117,29 @@ describe('buildTimesheetAnomalies', () => {
     expect(s51).toMatchObject({ state: 'future', incomplete: false, unsubmitted: false });
   });
 
+  it('évalue la semaine dès le samedi une fois le vendredi passé', () => {
+    const entries = [
+      ...days({}, FULL_WEEKS.slice(0, 5)),
+      ...days({ statutFeuilleTemps: 'Booked' }, ['20261207']), // S50 incomplète et non soumise
+    ];
+
+    const friday = buildTimesheetAnomalies(entries, { ...BASE, today: localNoon(2026, 12, 11) });
+    expect(cells(friday, 'Alice MARTIN')[4]).toMatchObject({ state: 'current', incomplete: false });
+
+    const saturday = buildTimesheetAnomalies(entries, { ...BASE, today: localNoon(2026, 12, 12) });
+    expect(saturday.weeks[4].timing).toBe('past');
+    expect(cells(saturday, 'Alice MARTIN')[4]).toMatchObject({
+      state: 'anomaly',
+      incomplete: true,
+      unsubmitted: true,
+      totalDays: 1,
+    });
+
+    const sunday = buildTimesheetAnomalies(entries, { ...BASE, today: localNoon(2026, 12, 13) });
+    expect(sunday.weeks[4].timing).toBe('past');
+    expect(cells(sunday, 'Alice MARTIN')[4].state).toBe('anomaly');
+  });
+
   it('inclut dans la population les ressources sans saisie sur la période, sur les années couvertes', () => {
     const entries = [
       ...days({ idRessource: '1' }, FULL_WEEKS.slice(0, 5)),

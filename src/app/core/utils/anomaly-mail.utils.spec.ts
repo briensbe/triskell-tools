@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnomalyWeekColumn, ResourceAnomalyWeeksRow, ResourceWeekCell } from '../models';
+import { AnomalyDayDetail, AnomalyWeekColumn, ResourceAnomalyWeeksRow, ResourceWeekCell } from '../models';
 import {
   MAILTO_MAX_LENGTH,
   buildAnomalyMail,
@@ -18,6 +18,20 @@ function column(year: number, week: number, mondayTri: string, fridayTri: string
     sundayTri: fridayTri,
     timing: 'past',
   };
+}
+
+function makeDays(
+  tris: readonly string[],
+  totals: readonly number[],
+  presence: readonly boolean[] = [true, true, true, true, true]
+): AnomalyDayDetail[] {
+  return tris.map((tri, i) => ({
+    tri,
+    totalDays: totals[i] ?? 0,
+    statuses: (totals[i] ?? 0) > 0 ? ['Submitted'] : [],
+    hasUnsubmitted: false,
+    inPresence: presence[i] ?? true,
+  }));
 }
 
 function cell(overrides: Partial<ResourceWeekCell>): ResourceWeekCell {
@@ -55,49 +69,91 @@ const WEEKS = [
   column(2026, 48, '20261123', '20261127'),
 ];
 
+const S47_TRIS = ['20261116', '20261117', '20261118', '20261119', '20261120'];
+const S48_TRIS = ['20261123', '20261124', '20261125', '20261126', '20261127'];
+
 describe('anomaly-mail.utils', () => {
-  it('liste uniquement les semaines en anomalie et cumule les motifs', () => {
+  it('liste uniquement les semaines en anomalie et détaille les jours manquants', () => {
     const mail = buildAnomalyMail(
       row([
         cell({}),
-        cell({ state: 'anomaly', incomplete: true, totalDays: 2.5 }),
+        cell({
+          state: 'anomaly',
+          incomplete: true,
+          totalDays: 2.5,
+          days: makeDays(S47_TRIS, [1, 1, 0.5, 0, 0]),
+        }),
         cell({ state: 'anomaly', unsubmitted: true }),
       ]),
       WEEKS
     )!;
 
-    expect(mail.subject).toBe('Saisie des temps à régulariser – S47 à S48 2026');
+    expect(mail.subject).toBe('Saisie des temps à régulariser – S47 à S48 2026 (16/11 au 27/11)');
     expect(mail.body).toContain('Bonjour Alice,');
-    expect(mail.body).toContain('- S47 (16/11 au 20/11) : 2,5 j saisis sur 5');
-    expect(mail.body).toContain('- S48 (23/11 au 27/11) : saisies non soumises');
+    expect(mail.body).toContain(
+      [
+        '- S47 (16/11 au 20/11) :',
+        '  • mer 18/11 : 0,5 j manquant',
+        '  • jeu 19/11 : 1 j manquant',
+        '  • ven 20/11 : 1 j manquant',
+        '',
+        '- S48 (23/11 au 27/11) : saisies non soumises',
+      ].join('\n')
+    );
     expect(mail.body).not.toContain('S46');
   });
 
-  it('utilise une seule semaine dans le sujet et cumule incomplète + non soumise', () => {
+  it('utilise une seule semaine dans le sujet et cumule jours manquants + non soumise', () => {
     const mail = buildAnomalyMail(
-      row([cell({}), cell({}), cell({ state: 'anomaly', incomplete: true, unsubmitted: true, totalDays: 3 })]),
+      row([
+        cell({}),
+        cell({}),
+        cell({
+          state: 'anomaly',
+          incomplete: true,
+          unsubmitted: true,
+          totalDays: 3,
+          days: makeDays(S48_TRIS, [1, 0, 1, 0, 1]),
+        }),
+      ]),
       WEEKS
     )!;
 
-    expect(mail.subject).toBe('Saisie des temps à régulariser – S48 2026');
-    expect(mail.body).toContain('3 j saisis sur 5 ; saisies non soumises');
+    expect(mail.subject).toBe('Saisie des temps à régulariser – S48 2026 (23/11 au 27/11)');
+    expect(mail.body).toContain(
+      [
+        '- S48 (23/11 au 27/11) : saisies non soumises',
+        '  • mar 24/11 : 1 j manquant',
+        '  • jeu 26/11 : 1 j manquant',
+      ].join('\n')
+    );
   });
 
   it('ne propose aucun mail sans anomalie', () => {
     expect(buildAnomalyMail(row([cell({}), cell({}), cell({})]), WEEKS)).toBeNull();
   });
 
-  it('indique l attendu de la semaine d arrivée', () => {
+  it('ignore les jours hors fenêtre de présence pour la semaine d arrivée', () => {
     const mail = buildAnomalyMail(
       row([
         cell({ state: 'absent', totalDays: 0, expectedDays: 0 }),
-        cell({ state: 'anomaly', incomplete: true, totalDays: 2, expectedDays: 3 }),
+        cell({
+          state: 'anomaly',
+          incomplete: true,
+          totalDays: 2,
+          expectedDays: 3,
+          days: makeDays(S47_TRIS, [0, 0, 1, 1, 0], [false, false, true, true, true]),
+        }),
         cell({}),
       ]),
       WEEKS
     )!;
 
-    expect(mail.body).toContain('- S47 (16/11 au 20/11) : 2 j saisis sur 3');
+    expect(mail.body).toContain(
+      ['- S47 (16/11 au 20/11) :', '  • ven 20/11 : 1 j manquant'].join('\n')
+    );
+    expect(mail.body).not.toContain('lun 16/11');
+    expect(mail.body).not.toContain('mar 17/11');
     expect(mail.body).not.toContain('S46');
   });
 

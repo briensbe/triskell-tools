@@ -238,4 +238,25 @@ describe('AnomaliesSaisieComponent', () => {
     expect(detail.textContent).toContain('Aucune saisie');
     expect(detail.querySelectorAll('.detail-week').length).toBe(3);
   });
+
+  it('filtre les ressources par texte saisi (insensible à la casse)', async () => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    const search = root.querySelector('#anomalies-search') as HTMLInputElement;
+
+    search.value = '  alice ';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names(root)).toEqual(['Alice MARTIN']);
+
+    search.value = 'inconnu';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names(root)).toEqual([]);
+
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names(root)).toEqual(['Carla DURAND', 'Alice MARTIN']);
+  });
 });

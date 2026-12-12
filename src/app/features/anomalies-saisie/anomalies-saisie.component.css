@@ -24,6 +24,11 @@
   max-height: calc(100vh - 330px);
 }
 
+.filter-search {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
 .check-field {
   display: flex;
   align-items: center;
