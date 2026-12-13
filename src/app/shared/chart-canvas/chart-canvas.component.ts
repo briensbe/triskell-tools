@@ -16,15 +16,21 @@ import {
   ChartConfiguration,
   DoughnutController,
   Legend,
+  LineController,
+  LineElement,
   LinearScale,
+  PointElement,
   Tooltip,
 } from 'chart.js';
 
 Chart.register(
   BarController,
   DoughnutController,
+  LineController,
   BarElement,
   ArcElement,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,

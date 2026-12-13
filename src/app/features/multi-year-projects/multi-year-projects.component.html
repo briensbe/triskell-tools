@@ -1,0 +1,569 @@
+<section class="myp-view">
+  <!-- En-tête multi-annuel -->
+  <header class="myp-header">
+    <div class="myp-header-title">
+      <h1>Projets pluri-annuels</h1>
+      <span class="scope-badge" title="Cette vue agrège toutes les années chargées et ignore le sélecteur d'année global">
+        Plage : {{ yearRangeLabel() }} — toutes années chargées
+      </span>
+      @if (store.activeUnit(); as unit) {
+        <span class="unit-badge">Unité : {{ unit }}</span>
+      }
+    </div>
+    <p class="myp-header-sub">
+      Regroupement par code d'activité racine pour préserver l'historique malgré les changements de libellés.
+    </p>
+  </header>
+
+  @if (overview().isSingleYearDataset && overview().years.length === 1) {
+    <div class="alert-banner alert-warning" role="status">
+      <span>
+        Un seul exercice est actuellement chargé ({{ overview().years[0] }}). Importez d'autres exports annuels via « + Ajouter un export » pour activer la comparaison pluri-annuelle — tous les projets de {{ overview().years[0] }} sont affichés ci-dessous.
+      </span>
+    </div>
+  }
+
+  <!-- Bandeau KPI -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Projets / Enveloppes</span>
+      <span class="kpi-value">{{ overview().kpis.projectCount }}</span>
+      <span class="kpi-sub">
+        @if (overview().effectiveScope === 'multiYear') {
+          Actifs sur 2 années ou plus
+        } @else {
+          Toutes durées confondues
+        }
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Total cumulé (filtré)</span>
+      <span class="kpi-value">{{ formatDays(overview().kpis.totalDays) || '0' }} j</span>
+      <span class="kpi-sub">Sur {{ overview().years.length }} exercice(s)</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Part Interne / Externe</span>
+      <span class="kpi-value">{{ overview().kpis.externalSharePct.toFixed(1).replace('.', ',') }} % ext.</span>
+      <span class="kpi-sub">
+        {{ formatDays(overview().kpis.interneDays) || '0' }} j int. / {{ formatDays(overview().kpis.externeDays) || '0' }} j ext.
+      </span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">Consommé par année</span>
+      <div class="kpi-years-strip">
+        @for (cov of overview().yearCoverages; track cov.year) {
+          <div class="kpi-year-pill">
+            <span class="kpi-year-num">{{ cov.year }}</span>
+            <span class="kpi-year-val">{{ formatDays(overview().kpis.totalsByYear[cov.year]) || '0' }} j</span>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Barre de filtres -->
+  <search class="filters-bar myp-filters" aria-label="Filtres des projets pluri-annuels">
+    <div class="filter-field filter-search">
+      <label for="myp-search">Recherche</label>
+      <div class="search-input-wrap">
+        <input
+          id="myp-search"
+          type="search"
+          placeholder="Code, libellé, ancien nom, chantier…"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="btn-clear-search"
+            aria-label="Effacer la recherche"
+            (click)="clearSearch()"
+          >
+            ×
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="filter-field">
+      <label for="myp-lifecycle">Cycle de vie</label>
+      <select
+        id="myp-lifecycle"
+        [value]="lifecycle()"
+        (change)="onLifecycleChange($event)"
+      >
+        <option value="ALL">Tous les états</option>
+        <option value="ACTIVE">Actifs dernière année</option>
+        <option value="COMPLETED">Terminés</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="myp-site">Site</label>
+      <select id="myp-site" [value]="siteFilter()" (change)="onSiteChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (s of overview().availableSites; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="myp-type">Type de ressource</label>
+      <select id="myp-type" [value]="typeFilter()" (change)="onTypeChange($event)">
+        <option value="ALL">(Tous)</option>
+        @for (t of overview().availableResourceTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="myp-statut">Statuts feuilles</label>
+      <select
+        id="myp-statut"
+        [value]="statutMode()"
+        (change)="onStatutModeChange($event)"
+      >
+        <option value="ALL">Tous les statuts</option>
+        <option value="CONSOLIDATED">Consolidés uniquement</option>
+      </select>
+    </div>
+
+    <div class="myp-filter-row-break">
+      <div class="category-toggles" role="group" aria-label="Natures d'activité">
+        <span class="filter-group-label">Natures :</span>
+        @for (opt of categoryOptions; track opt.key) {
+          <button
+            type="button"
+            class="cat-pill"
+            [class.cat-pill-active]="isCategorySelected(opt.key)"
+            [attr.aria-pressed]="isCategorySelected(opt.key)"
+            (click)="toggleCategory(opt.key)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+
+      @if (!overview().isSingleYearDataset) {
+        <div class="scope-toggle">
+          <span class="filter-group-label">Portée :</span>
+          <div class="segmented-control" role="group" aria-label="Portée temporelle">
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="scope() === 'multiYear'"
+              (click)="setScope('multiYear')"
+            >
+              Pluri-annuels (≥ 2 ans)
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              [class.seg-active]="scope() === 'all'"
+              (click)="setScope('all')"
+            >
+              Tous
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </search>
+
+  <!-- Panneau graphique comparatif multi-projets -->
+  <section class="panel-card" aria-label="Graphique comparatif multi-projets">
+    <div class="panel-header">
+      <div class="chart-title-block">
+        <h2>Comparaison visuelle par année</h2>
+        @if (isAutoTop5()) {
+          <span class="chart-mode-hint">
+            Top {{ autoTopCount }} automatique — cochez des projets dans le tableau pour personnaliser (max {{ maxComparedProjects }})
+          </span>
+        } @else {
+          <span class="chart-mode-hint">
+            {{ activeSelectedKeys().length }} / {{ maxComparedProjects }} projet(s) sélectionné(s)
+          </span>
+        }
+      </div>
+
+      <div class="chart-controls">
+        <div class="segmented-control" role="group" aria-label="Type de graphique">
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="chartMode() === 'groupedBar'"
+            (click)="setChartMode('groupedBar')"
+          >
+            Barres groupées
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="chartMode() === 'line'"
+            (click)="setChartMode('line')"
+          >
+            Courbes
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="chartMode() === 'stackedBar'"
+            (click)="setChartMode('stackedBar')"
+          >
+            Barres empilées
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-sm" (click)="selectTop5()" [disabled]="overview().rows.length === 0">
+          Top 5
+        </button>
+        @if (!isAutoTop5()) {
+          <button type="button" class="btn btn-sm btn-ghost" (click)="clearSelection()">
+            Vider
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="panel-body">
+      @if (selectionLimitNotice()) {
+        <div class="alert-banner alert-warning limit-notice" role="status">
+          Maximum de {{ maxComparedProjects }} projets atteints pour la superposition graphique. Décochez un projet pour en ajouter un autre.
+        </div>
+      }
+
+      @if (!isAutoTop5() && comparedRows().length > 0) {
+        <div class="selected-chips" aria-label="Projets sélectionnés pour le graphique">
+          @for (row of comparedRows(); track row.key; let idx = $index) {
+            <span class="project-chip">
+              <span class="chip-dot" [style.background-color]="getSeriesColor(idx)"></span>
+              <span class="chip-text">
+                @if (row.code) {
+                  <strong>{{ row.code }}</strong> —
+                }
+                {{ truncateLabel(row.label, 36) }}
+              </span>
+              <button
+                type="button"
+                class="chip-remove"
+                [attr.aria-label]="'Retirer ' + row.label + ' du graphique'"
+                (click)="removeProjectFromSelection(row.key)"
+              >
+                ×
+              </button>
+            </span>
+          }
+        </div>
+      }
+
+      @if (comparedRows().length === 0) {
+        <div class="empty-state">
+          Aucun projet ne correspond aux filtres sélectionnés.
+        </div>
+      } @else {
+        <app-chart-canvas
+          [config]="comparisonChartConfig()"
+          [height]="300"
+          ariaLabel="Comparaison annuelle des jours consommés par projet"
+          ariaDetailsId="myp-comparison-table"
+        />
+        <app-chart-data-table
+          detailsId="myp-comparison-table"
+          caption="Comparaison annuelle des projets sélectionnés (en jours-homme)"
+          [columns]="comparisonTableColumns()"
+          [rows]="comparisonTableRows()"
+          [footerRow]="comparisonTableFooter()"
+        />
+      }
+    </div>
+  </section>
+
+  <!-- Tableau comparatif principal -->
+  <section class="table-card" aria-label="Liste des projets pluri-annuels">
+    <div class="panel-header">
+      <h2>Liste comparative ({{ sortedRows().length }})</h2>
+      <div class="table-toolbar-actions">
+        <div class="segmented-control" role="group" aria-label="Unité d'affichage des cellules annuelles">
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="valueMode() === 'days'"
+            (click)="setValueMode('days')"
+          >
+            Jours (JH)
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            [class.seg-active]="valueMode() === 'pct'"
+            (click)="setValueMode('pct')"
+          >
+            % du projet
+          </button>
+        </div>
+      </div>
+    </div>
+
+    @if (sortedRows().length === 0) {
+      <div class="empty-state">
+        Aucun projet trouvé pour ces critères. Essayez d'élargir la recherche ou d'activer d'autres natures d'activité.
+      </div>
+    } @else {
+      <div class="table-scroll myp-table-scroll">
+        <table class="data-table myp-table">
+          <thead>
+            <tr>
+              <th class="col-check" title="Cocher pour comparer sur le graphique">Cmp</th>
+              <th class="col-expand"></th>
+              <th class="col-project">
+                <button type="button" class="sort-btn" (click)="toggleSort('label')">
+                  Code / Projet {{ sortIndicator('label') }}
+                </button>
+              </th>
+              <th class="col-type">Nature</th>
+              <th class="col-years-count num">
+                <button type="button" class="sort-btn sort-btn-right" (click)="toggleSort('activeYears')">
+                  Ans {{ sortIndicator('activeYears') }}
+                </button>
+              </th>
+              @for (cov of overview().yearCoverages; track cov.year) {
+                <th class="num col-year">
+                  <button
+                    type="button"
+                    class="sort-btn sort-btn-right"
+                    (click)="toggleSort(yearSortKey(cov.year))"
+                  >
+                    {{ cov.year }} {{ sortIndicator(yearSortKey(cov.year)) }}
+                  </button>
+                  @if (cov.isPartial) {
+                    <span class="year-partial-tag">M{{ cov.minMonth }}–M{{ cov.maxMonth }}</span>
+                  }
+                </th>
+              }
+              <th class="num col-evol">
+                <button type="button" class="sort-btn sort-btn-right" (click)="toggleSort('evolution')">
+                  Évol. {{ sortIndicator('evolution') }}
+                </button>
+              </th>
+              <th class="num total-col col-total">
+                <button type="button" class="sort-btn sort-btn-right" (click)="toggleSort('total')">
+                  Total (JH) {{ sortIndicator('total') }}
+                </button>
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (row of sortedRows(); track row.key) {
+              <tr
+                [class.row-selected]="isProjectSelected(row.key)"
+                [class.row-expanded]="expandedProjectKey() === row.key"
+              >
+                <td class="col-check">
+                  <input
+                    type="checkbox"
+                    [checked]="isProjectSelected(row.key)"
+                    [attr.aria-label]="'Comparer ' + row.label"
+                    (change)="toggleProjectSelection(row.key)"
+                  />
+                </td>
+                <td class="col-expand">
+                  <button
+                    type="button"
+                    class="expand-btn"
+                    [attr.aria-expanded]="expandedProjectKey() === row.key"
+                    [attr.aria-label]="'Détails de ' + row.label"
+                    (click)="toggleExpand(row.key)"
+                  >
+                    {{ expandedProjectKey() === row.key ? '▾' : '▸' }}
+                  </button>
+                </td>
+                <td class="col-project">
+                  <div class="project-cell">
+                    <div class="project-title-line">
+                      @if (row.code) {
+                        <span class="project-code">{{ row.code }}</span>
+                      }
+                      <span class="project-name" [title]="row.label">{{ row.label }}</span>
+                      <span
+                        class="lifecycle-pill"
+                        [class.lifecycle-active]="row.lifecycleStatus === 'active'"
+                        [class.lifecycle-new]="row.lifecycleStatus === 'new'"
+                        [class.lifecycle-completed]="row.lifecycleStatus === 'completed'"
+                      >
+                        {{ getLifecycleLabel(row.lifecycleStatus) }}
+                      </span>
+                    </div>
+                    @if (row.historicalLabels.length > 0) {
+                      <span class="renamed-hint" title="Ce code a porté d'autres libellés les années précédentes">
+                        {{ row.historicalLabels.length }} ancien(s) libellé(s)
+                      </span>
+                    }
+                  </div>
+                </td>
+                <td class="col-type">
+                  <span class="badge" [class]="getCategoryBadge(row.category).cls">
+                    {{ getCategoryBadge(row.category).label }}
+                  </span>
+                </td>
+                <td class="num col-years-count">{{ row.activeYearsCount }}</td>
+
+                @for (year of overview().years; track year) {
+                  <td
+                    class="num col-year year-heat-cell"
+                    [style.--heat]="cellIntensity(row, year)"
+                    [class.num-muted]="(row.daysByYear[year] ?? 0) === 0"
+                  >
+                    @if ((row.daysByYear[year] ?? 0) > 0) {
+                      @if (valueMode() === 'days') {
+                        {{ formatDays(row.daysByYear[year]) }}
+                      } @else {
+                        {{ formatPct(row.pctByYear[year]) }}
+                      }
+                    } @else {
+                      —
+                    }
+                  </td>
+                }
+
+                <td
+                  class="num col-evol"
+                  [title]="evolutionTitle(row)"
+                  [class.evol-up]="row.evolutionPct !== null && row.evolutionPct > 0"
+                  [class.evol-down]="row.evolutionPct !== null && row.evolutionPct < 0"
+                  [class.num-muted]="row.evolutionPct === null"
+                >
+                  {{ formatEvolution(row) }}
+                </td>
+                <td class="num total-col col-total">
+                  {{ formatDays(row.totalDays) || '0' }}
+                </td>
+              </tr>
+
+              @if (expandedProjectKey() === row.key && expandedDetail(); as detail) {
+                <tr class="detail-row">
+                  <td [attr.colspan]="overview().years.length + 7" class="detail-cell">
+                    <div class="detail-panel">
+                      @if (row.historicalLabels.length > 0) {
+                        <div class="detail-history">
+                          <strong>Historique des libellés :</strong>
+                          @for (h of row.historicalLabels; track h.label) {
+                            <span class="history-tag">
+                              « {{ h.label }} » ({{ h.years.join(', ') }})
+                            </span>
+                          }
+                        </div>
+                      }
+
+                      <div class="detail-grid">
+                        <!-- Ventilation Lots / Parents directs -->
+                        <div class="detail-block">
+                          <h3>Ventilation par lot / parent direct ({{ detail.parents.length }})</h3>
+                          <table class="mini-table">
+                            <thead>
+                              <tr>
+                                <th>Lot / Parent direct</th>
+                                @for (y of detail.years; track y) {
+                                  <th class="num">{{ y }}</th>
+                                }
+                                <th class="num">Total</th>
+                                <th class="num">Part</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (p of detail.parents.slice(0, 12); track p.key) {
+                                <tr>
+                                  <td class="mini-label" [title]="p.label">
+                                    {{ p.label }}
+                                    @if (p.chantier && p.chantier !== p.label) {
+                                      <span class="mini-sub">({{ p.chantier }})</span>
+                                    }
+                                  </td>
+                                  @for (y of detail.years; track y) {
+                                    <td class="num" [class.num-muted]="(p.daysByYear[y] ?? 0) === 0">
+                                      {{ (p.daysByYear[y] ?? 0) > 0 ? formatDaysFixed(p.daysByYear[y]) : '—' }}
+                                    </td>
+                                  }
+                                  <td class="num mini-total">{{ formatDaysFixed(p.totalDays) }}</td>
+                                  <td class="num">{{ p.sharePct.toFixed(1).replace('.', ',') }} %</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <!-- Top contributeurs -->
+                        <div class="detail-block">
+                          <h3>Principaux contributeurs ({{ detail.contributors.length }})</h3>
+                          <table class="mini-table">
+                            <thead>
+                              <tr>
+                                <th>Collaborateur</th>
+                                <th>Type</th>
+                                @for (y of detail.years; track y) {
+                                  <th class="num">{{ y }}</th>
+                                }
+                                <th class="num">Total</th>
+                                <th class="num">Part</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (c of detail.contributors.slice(0, 12); track c.key) {
+                                <tr>
+                                  <td class="mini-label">{{ c.ressource }}</td>
+                                  <td>
+                                    <span
+                                      class="badge"
+                                      [class.badge-lot]="c.typeRessource === 'Interne'"
+                                      [class.badge-maintenance]="c.typeRessource === 'Externe'"
+                                    >
+                                      {{ c.typeRessource }}
+                                    </span>
+                                  </td>
+                                  @for (y of detail.years; track y) {
+                                    <td class="num" [class.num-muted]="(c.daysByYear[y] ?? 0) === 0">
+                                      {{ (c.daysByYear[y] ?? 0) > 0 ? formatDaysFixed(c.daysByYear[y]) : '—' }}
+                                    </td>
+                                  }
+                                  <td class="num mini-total">{{ formatDaysFixed(c.totalDays) }}</td>
+                                  <td class="num">{{ c.sharePct.toFixed(1).replace('.', ',') }} %</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="5">
+                Total filtré ({{ sortedRows().length }} ligne(s))
+              </td>
+              @for (year of overview().years; track year) {
+                <td class="num">
+                  {{ formatDays(overview().kpis.totalsByYear[year]) || '0' }}
+                </td>
+              }
+              <td class="num">—</td>
+              <td class="num total-col">
+                {{ formatDays(overview().kpis.totalDays) || '0' }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  </section>
+</section>

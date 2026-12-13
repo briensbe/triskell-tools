@@ -7,3 +7,4 @@ export * from './developer-workspace.aggregator';
 export * from './service-team.aggregator';
 export * from './timesheet-anomalies.aggregator';
 export * from './activity-explorer.aggregator';
+export * from './multi-year-projects.aggregator';

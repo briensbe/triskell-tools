@@ -19,6 +19,14 @@ export const routes: Routes = [
     title: "Explorateur d'activités — Triskell Tools",
   },
   {
+    path: 'projets-pluriannuels',
+    loadComponent: () =>
+      import(
+        './features/multi-year-projects/multi-year-projects.component'
+      ).then((m) => m.MultiYearProjectsComponent),
+    title: 'Projets pluri-annuels — Triskell Tools',
+  },
+  {
     path: 'mon-service',
     loadComponent: () =>
       import('./features/service-team/service-team.component').then(
