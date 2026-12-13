@@ -14,7 +14,6 @@ export const REQUIRED_COLUMNS = [
   'id_ressource',
   'Type de ressource',
   'Ressource',
-  'Site de la ressource',
   'id tâche',
   'Tâche',
   'tri',
@@ -36,6 +35,8 @@ export const REQUIRED_COLUMNS = [
   'Date fin conso',
   'Périod',
 ] as const;
+
+export const OPTIONAL_COLUMNS = ['Site de la ressource'] as const;
 
 export class TriskellParseError extends Error {
   constructor(message: string) {
@@ -373,11 +374,14 @@ export function parseTriskellBuffer(
 
   const idx = (col: (typeof REQUIRED_COLUMNS)[number]): number =>
     headerIndexMap.get(normalizeHeader(col))!;
+  const optionalIdx = (
+    col: (typeof OPTIONAL_COLUMNS)[number]
+  ): number | undefined => headerIndexMap.get(normalizeHeader(col));
 
   const iIdRessource = idx('id_ressource');
   const iTypeRessource = idx('Type de ressource');
   const iRessource = idx('Ressource');
-  const iSiteRessource = idx('Site de la ressource');
+  const iSiteRessource = optionalIdx('Site de la ressource');
   const iIdTache = idx('id tâche');
   const iTache = idx('Tâche');
   const iTri = idx('tri');
@@ -403,7 +407,8 @@ export function parseTriskellBuffer(
     idRessource: (row[iIdRessource] ?? '').trim(),
     typeRessource: (row[iTypeRessource] ?? '').trim(),
     ressource: (row[iRessource] ?? '').trim(),
-    siteRessource: (row[iSiteRessource] ?? '').trim(),
+    siteRessource:
+      iSiteRessource !== undefined ? (row[iSiteRessource] ?? '').trim() : '',
     idTache: (row[iIdTache] ?? '').trim(),
     tache: (row[iTache] ?? '').trim(),
     tri: (row[iTri] ?? '').trim(),

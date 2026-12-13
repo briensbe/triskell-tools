@@ -54,10 +54,24 @@ export function mergeSources(
     string,
     { sourceId: string; entries: TimesheetEntry[] }
   >();
+  const siteByResourceId = new Map<string, string>();
+  const siteByResourceName = new Map<string, string>();
 
   for (const source of ordered) {
     const sourcePartitions = new Map<string, TimesheetEntry[]>();
     for (const entry of source.entries) {
+      const site = entry.siteRessource.trim();
+      if (site) {
+        const idKey = entry.idRessource.trim();
+        if (idKey) {
+          siteByResourceId.set(idKey, site);
+        }
+        const nameKey = entry.ressource.trim().toLowerCase();
+        if (nameKey) {
+          siteByResourceName.set(nameKey, site);
+        }
+      }
+
       const key = getPartitionKey(entry);
       let bucket = sourcePartitions.get(key);
       if (!bucket) {
@@ -84,7 +98,18 @@ export function mergeSources(
       (activeRowsBySource.get(partition.sourceId) ?? 0) + partition.entries.length
     );
     for (const entry of partition.entries) {
-      mergedEntries.push(entry);
+      if (entry.siteRessource.trim()) {
+        mergedEntries.push(entry);
+        continue;
+      }
+      const idKey = entry.idRessource.trim();
+      const nameKey = entry.ressource.trim().toLowerCase();
+      const resolvedSite =
+        (idKey ? siteByResourceId.get(idKey) : undefined) ??
+        (nameKey ? siteByResourceName.get(nameKey) : undefined);
+      mergedEntries.push(
+        resolvedSite ? { ...entry, siteRessource: resolvedSite } : entry
+      );
     }
   }
 

@@ -370,7 +370,7 @@
               <tr class="radar-row">
                 <td><strong>{{ row.ressource }}</strong></td>
                 <td>{{ row.typeRessource }}</td>
-                <td>{{ row.siteRessource }}</td>
+                <td>{{ row.siteRessource || '(vide)' }}</td>
                 <td class="num" [class.val-warn]="row.unconsolidatedDays > 0">
                   {{ row.unconsolidatedDays > 0 ? formatDays(row.unconsolidatedDays) + ' j' : '—' }}
                 </td>

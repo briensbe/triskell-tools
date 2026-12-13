@@ -71,9 +71,14 @@ function createWorkbookFile(options: {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 </Relationships>`;
+  const headers = [
+    ...REQUIRED_COLUMNS.slice(0, 3),
+    'Site de la ressource',
+    ...REQUIRED_COLUMNS.slice(3),
+  ];
   const sheetXml = `<?xml version="1.0" encoding="UTF-8"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheetData>${renderRow(1, REQUIRED_COLUMNS)}${renderRow(2, row)}</sheetData>
+  <sheetData>${renderRow(1, headers)}${renderRow(2, row)}</sheetData>
 </worksheet>`;
   const coreXml = `<?xml version="1.0" encoding="UTF-8"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"

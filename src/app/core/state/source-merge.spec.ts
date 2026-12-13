@@ -179,4 +179,100 @@ describe('mergeSources', () => {
     expect(res.entries).toHaveLength(1);
     expect(res.entries[0].tache).toBe('Second');
   });
+
+  it('enrichit siteRessource manquant indépendamment de l ordre d import sans muter les sources brutes', () => {
+    const raw2023Entry = makeEntry({
+      idRessource: 'R42',
+      ressource: 'Alice MARTIN',
+      siteRessource: '',
+      annee: 2023,
+      mois: 12,
+      tri: '20231215',
+      tache: 'T2023',
+    });
+    const s2023 = makeSource('export-2023', '2023-12-31T10:00:00Z', [raw2023Entry]);
+    const s2025 = makeSource('export-2025', '2025-12-31T10:00:00Z', [
+      makeEntry({
+        idRessource: 'R42',
+        ressource: 'Alice MARTIN',
+        siteRessource: 'Annecy',
+        annee: 2025,
+        mois: 1,
+        tri: '20250110',
+        tache: 'T2025',
+      }),
+    ]);
+
+    const resBefore = mergeSources([s2023, s2025]);
+    const resAfter = mergeSources([s2025, s2023]);
+
+    const e2023Before = resBefore.entries.find((e) => e.annee === 2023);
+    const e2023After = resAfter.entries.find((e) => e.annee === 2023);
+
+    expect(e2023Before?.siteRessource).toBe('Annecy');
+    expect(e2023After?.siteRessource).toBe('Annecy');
+    expect(raw2023Entry.siteRessource).toBe('');
+  });
+
+  it('privilégie le site de l export le plus récent en cas de changement tout en conservant les sites explicites', () => {
+    const s2023 = makeSource('export-2023', '2023-12-31T10:00:00Z', [
+      makeEntry({ idRessource: 'R42', siteRessource: '', annee: 2023, mois: 6 }),
+    ]);
+    const s2024 = makeSource('export-2024', '2024-12-31T10:00:00Z', [
+      makeEntry({ idRessource: 'R42', siteRessource: 'Lyon', annee: 2024, mois: 6 }),
+    ]);
+    const s2026 = makeSource('export-2026', '2026-04-01T10:00:00Z', [
+      makeEntry({ idRessource: 'R42', siteRessource: 'Annecy', annee: 2026, mois: 6 }),
+    ]);
+
+    const res = mergeSources([s2026, s2023, s2024]);
+    const byYear = new Map(res.entries.map((e) => [e.annee, e.siteRessource]));
+
+    expect(byYear.get(2023)).toBe('Annecy');
+    expect(byYear.get(2024)).toBe('Lyon');
+    expect(byYear.get(2026)).toBe('Annecy');
+  });
+
+  it('se replie sur le nom normalisé de la ressource si idRessource ne correspond pas', () => {
+    const s2023 = makeSource('export-2023', '2023-12-31T10:00:00Z', [
+      makeEntry({
+        idRessource: '',
+        ressource: '  alice martin ',
+        siteRessource: '',
+        annee: 2023,
+        mois: 12,
+      }),
+    ]);
+    const s2025 = makeSource('export-2025', '2025-12-31T10:00:00Z', [
+      makeEntry({
+        idRessource: 'R42',
+        ressource: 'Alice MARTIN',
+        siteRessource: 'Mer',
+        annee: 2025,
+        mois: 1,
+      }),
+    ]);
+
+    const res = mergeSources([s2023, s2025]);
+    const e2023 = res.entries.find((e) => e.annee === 2023);
+
+    expect(e2023?.siteRessource).toBe('Mer');
+  });
+
+  it('conserve siteRessource vide si aucune source ne connaît le site de la ressource', () => {
+    const s2023 = makeSource('export-2023', '2023-12-31T10:00:00Z', [
+      makeEntry({
+        idRessource: 'R99',
+        ressource: 'Inconnu TEST',
+        siteRessource: '',
+        annee: 2023,
+        mois: 12,
+      }),
+    ]);
+
+    const res = mergeSources([s2023]);
+
+    expect(res.entries).toHaveLength(1);
+    expect(res.entries[0].siteRessource).toBe('');
+  });
 });

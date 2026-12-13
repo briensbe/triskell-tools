@@ -26,6 +26,33 @@ function escapeXml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const ALL_TRISKELL_HEADERS = [
+  'id_ressource',
+  'Type de ressource',
+  'Ressource',
+  'Site de la ressource',
+  'id tâche',
+  'Tâche',
+  'tri',
+  'Mois',
+  'Temps saisi (jour)',
+  'Statut feuille de temps',
+  'Unité',
+  'Dpt',
+  'Code contribution',
+  'Libellé contribution',
+  'Chantier',
+  'Code parent direct',
+  'Libellé parent direct',
+  'Type parent direct',
+  'Code activité racine',
+  'Activité racine',
+  'Année',
+  'Date début conso',
+  'Date fin conso',
+  'Périod',
+] as const;
+
 function buildMockWorkbook(options: {
   sheetName?: string;
   headers?: readonly string[];
@@ -33,7 +60,7 @@ function buildMockWorkbook(options: {
   coreXml?: string;
 }): Uint8Array {
   const sheetName = options.sheetName ?? PRIMARY_SHEET_NAME;
-  const headers = options.headers ?? REQUIRED_COLUMNS;
+  const headers = options.headers ?? ALL_TRISKELL_HEADERS;
   const rows = options.rows ?? [];
 
   const sharedStrings: string[] = [];
@@ -195,6 +222,51 @@ describe('parseTriskellBuffer', () => {
     expect(() => parseTriskellBuffer(buffer, 'wrong-sheet.xlsm')).toThrowError(
       /introuvable/i
     );
+  });
+
+  it('accepte un fichier sans la colonne Site de la ressource (ex. $$trk_Temps Passés V2023_2) avec siteRessource vide', () => {
+    const buffer = buildMockWorkbook({
+      sheetName: '$$trk_Temps Passés V2023_2',
+      headers: REQUIRED_COLUMNS,
+      rows: [
+        [
+          143,
+          'Interne',
+          'Julien BREDA',
+          7277,
+          'DED-REUNIONS DE SERVICE',
+          '20231215',
+          12,
+          0.5,
+          'Submitted',
+          'SIDI-Développements Distribution',
+          'SI Distribution',
+          'Cn202008-0604',
+          'DED - Réunions',
+          undefined,
+          'Réunions',
+          'Réunions hors projet',
+          'Activité Récurrente',
+          'STRT_REN',
+          'Réunions hors projet',
+          2023,
+          '15/12/2023',
+          '15/12/2023',
+          '12 / 2023',
+        ],
+      ],
+    });
+
+    const dataset = parseTriskellBuffer(
+      buffer,
+      'Temps_passs_v2023_2-31-12-2023v2.xlsm'
+    );
+
+    expect(dataset.metadata.sheetName).toBe('$$trk_Temps Passés V2023_2');
+    expect(dataset.entries).toHaveLength(1);
+    expect(dataset.entries[0].ressource).toBe('Julien BREDA');
+    expect(dataset.entries[0].siteRessource).toBe('');
+    expect(dataset.entries[0].annee).toBe(2023);
   });
 
   it('rejette un classeur avec des colonnes obligatoires manquantes', () => {
