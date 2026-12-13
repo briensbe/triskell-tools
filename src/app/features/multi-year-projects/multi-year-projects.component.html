@@ -1,4 +1,474 @@
 <section class="myp-view">
+  @if (focusedProjectKey(); as activeFocusKey) {
+    <!-- ===================== MODE FOCUS (DRILL-DOWN ACTIVITÉ) ===================== -->
+    <nav class="focus-breadcrumb" aria-label="Fil d'Ariane du mode Focus">
+      <button type="button" class="btn btn-sm focus-back-btn" (click)="exitFocus()">
+        ← Tous les projets
+      </button>
+      <span class="breadcrumb-sep" aria-hidden="true">/</span>
+      @if (focusedProjectRow(); as proj) {
+        <div class="focus-title-group">
+          @if (proj.code) {
+            <span class="project-code">{{ proj.code }}</span>
+          }
+          <h1 class="focus-title">{{ proj.label }}</h1>
+          <span class="badge" [class]="getCategoryBadge(proj.category).cls">
+            {{ getCategoryBadge(proj.category).label }}
+          </span>
+          <span class="scope-badge">{{ yearRangeLabel() }}</span>
+        </div>
+      } @else {
+        <span class="focus-title">Activité {{ activeFocusKey }}</span>
+      }
+    </nav>
+
+    @if (!focusedProjectRow() || !focusOverview()) {
+      <div class="panel-card">
+        <div class="empty-state">
+          <p>Cette activité n'est plus présente dans le périmètre actuel (unité ou filtres de nature).</p>
+          <button type="button" class="btn btn-primary" (click)="exitFocus()">
+            ← Retour à tous les projets
+          </button>
+        </div>
+      </div>
+    } @else {
+      @if (focusOverview(); as fov) {
+        @if (focusedProjectRow(); as proj) {
+          @if (proj.historicalLabels.length > 0) {
+            <div class="detail-history focus-history-bar">
+              <strong>Historique des libellés :</strong>
+              @for (h of proj.historicalLabels; track h.label) {
+                <span class="history-tag">
+                  « {{ h.label }} » ({{ h.years.join(', ') }})
+                </span>
+              }
+            </div>
+          }
+        }
+
+        <!-- Bandeau KPI Focus -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">
+              {{ focusAxis() === 'parents' ? 'Lots / Parents filtrés' : 'Contributeurs filtrés' }}
+            </span>
+            <span class="kpi-value">
+              {{ fov.items.length }} / {{ focusAxis() === 'parents' ? fov.totalParentsCount : fov.totalContributorsCount }}
+            </span>
+            <span class="kpi-sub">
+              {{ fov.totalParentsCount }} lot(s) · {{ fov.totalContributorsCount }} contributeur(s)
+            </span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Volume filtré / Activité</span>
+            <span class="kpi-value">{{ formatDaysFixed(fov.totalDays) }} j</span>
+            <span class="kpi-sub">
+              sur {{ formatDaysFixed(fov.activityTotalDays) }} j au total
+            </span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">Consommé par année (filtré)</span>
+            <div class="kpi-years-strip">
+              @for (cov of baseOverview().yearCoverages; track cov.year) {
+                <div class="kpi-year-pill">
+                  <span class="kpi-year-num">{{ cov.year }}</span>
+                  <span class="kpi-year-val">{{ formatDaysFixed(fov.totalsByYear[cov.year]) }} j</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Barre d'axe + filtres locaux -->
+        <search class="filters-bar myp-filters" aria-label="Filtres du mode Focus">
+          <div class="focus-axis-bar">
+            <span class="filter-group-label">Axe d'analyse :</span>
+            <div class="segmented-control" role="group" aria-label="Axe d'analyse du mode Focus">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="focusAxis() === 'parents'"
+                (click)="setFocusAxis('parents')"
+              >
+                Lots / Parents directs ({{ fov.totalParentsCount }})
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.seg-active]="focusAxis() === 'contributors'"
+                (click)="setFocusAxis('contributors')"
+              >
+                Contributeurs ({{ fov.totalContributorsCount }})
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-field filter-search">
+            <label for="focus-search">
+              {{ focusAxis() === 'parents' ? 'Recherche lot / chantier' : 'Recherche contributeur' }}
+            </label>
+            <div class="search-input-wrap">
+              <input
+                id="focus-search"
+                type="search"
+                [placeholder]="focusAxis() === 'parents' ? 'Ex. Obsolescence, Tomcat, Lot…' : 'Nom, site, Interne/Externe…'"
+                [value]="focusSearch()"
+                (input)="onFocusSearchInput($event)"
+              />
+              @if (focusSearch()) {
+                <button
+                  type="button"
+                  class="btn-clear-search"
+                  aria-label="Effacer la recherche Focus"
+                  (click)="clearFocusSearch()"
+                >
+                  ×
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label for="focus-lifecycle">Cycle de vie</label>
+            <select
+              id="focus-lifecycle"
+              [value]="focusLifecycle()"
+              (change)="onFocusLifecycleChange($event)"
+            >
+              <option value="ALL">Tous les états</option>
+              <option value="ACTIVE">Actifs dernière année</option>
+              <option value="COMPLETED">Terminés</option>
+            </select>
+          </div>
+
+          @if (focusAxis() === 'parents' && fov.availableChantiers.length > 1) {
+            <div class="filter-field">
+              <label for="focus-chantier">Chantier</label>
+              <select
+                id="focus-chantier"
+                [value]="focusChantier()"
+                (change)="onFocusChantierChange($event)"
+              >
+                <option value="ALL">(Tous les chantiers)</option>
+                @for (ch of fov.availableChantiers; track ch) {
+                  <option [value]="ch">{{ ch }}</option>
+                }
+              </select>
+            </div>
+          }
+        </search>
+
+        <!-- Graphique comparatif du Focus -->
+        <section class="panel-card" aria-label="Graphique comparatif du mode Focus">
+          <div class="panel-header">
+            <div class="chart-title-block">
+              <h2>
+                {{ focusAxis() === 'parents' ? 'Évolution annuelle par lot / parent direct' : 'Évolution annuelle par contributeur' }}
+              </h2>
+              @if (focusIsAutoTop5()) {
+                <span class="chart-mode-hint">
+                  Top {{ autoTopCount }} automatique — cochez des lignes dans le tableau pour personnaliser (max {{ maxComparedProjects }})
+                </span>
+              } @else {
+                <span class="chart-mode-hint">
+                  {{ focusActiveSelectedKeys().length }} / {{ maxComparedProjects }} élément(s) sélectionné(s)
+                </span>
+              }
+            </div>
+
+            <div class="chart-controls">
+              @if (focusChartMode() === 'stackedBar' && focusRemainingItems().length > 0) {
+                <label class="checkbox-field focus-others-toggle">
+                  <input
+                    type="checkbox"
+                    [checked]="focusIncludeOthers()"
+                    (change)="onFocusIncludeOthersChange($event)"
+                  />
+                  <span>Inclure « Autres » ({{ focusRemainingItems().length }})</span>
+                </label>
+              }
+
+              <div class="segmented-control" role="group" aria-label="Type de graphique Focus">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.seg-active]="focusChartMode() === 'stackedBar'"
+                  (click)="setFocusChartMode('stackedBar')"
+                >
+                  Barres empilées
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.seg-active]="focusChartMode() === 'groupedBar'"
+                  (click)="setFocusChartMode('groupedBar')"
+                >
+                  Barres groupées
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.seg-active]="focusChartMode() === 'line'"
+                  (click)="setFocusChartMode('line')"
+                >
+                  Courbes
+                </button>
+              </div>
+
+              <button type="button" class="btn btn-sm" (click)="selectFocusTop5()" [disabled]="fov.items.length === 0">
+                Top 5
+              </button>
+              @if (!focusIsAutoTop5()) {
+                <button type="button" class="btn btn-sm btn-ghost" (click)="clearFocusSelection()">
+                  Vider
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="panel-body">
+            @if (focusSelectionLimitNotice()) {
+              <div class="alert-banner alert-warning limit-notice" role="status">
+                Maximum de {{ maxComparedProjects }} éléments atteints pour la superposition graphique. Décochez un élément pour en ajouter un autre.
+              </div>
+            }
+
+            @if (!focusIsAutoTop5() && focusComparedItems().length > 0) {
+              <div class="selected-chips" aria-label="Éléments sélectionnés pour le graphique">
+                @for (item of focusComparedItems(); track item.key; let idx = $index) {
+                  <span class="project-chip">
+                    <span class="chip-dot" [style.background-color]="getSeriesColor(idx)"></span>
+                    <span class="chip-text">{{ truncateLabel(item.label, 38) }}</span>
+                    <button
+                      type="button"
+                      class="chip-remove"
+                      [attr.aria-label]="'Retirer ' + item.label + ' du graphique'"
+                      (click)="removeFocusItemFromSelection(item.key)"
+                    >
+                      ×
+                    </button>
+                  </span>
+                }
+              </div>
+            }
+
+            @if (focusComparedItems().length === 0) {
+              <div class="empty-state">
+                Aucun élément ne correspond aux filtres du mode Focus.
+              </div>
+            } @else {
+              <app-chart-canvas
+                [config]="focusChartConfig()"
+                [height]="300"
+                ariaLabel="Évolution annuelle des éléments de l'activité sélectionnée"
+                ariaDetailsId="myp-focus-table"
+              />
+              <app-chart-data-table
+                detailsId="myp-focus-table"
+                caption="Ventilation annuelle des éléments affichés sur le graphique (en jours-homme)"
+                [columns]="focusTableColumns()"
+                [rows]="focusTableRows()"
+                [footerRow]="focusTableFooter()"
+              />
+            }
+          </div>
+        </section>
+
+        <!-- Tableau complet triable du Focus -->
+        <section class="table-card" aria-label="Tableau complet du mode Focus">
+          <div class="panel-header">
+            <h2>
+              {{ focusAxis() === 'parents' ? 'Tous les lots / parents directs' : 'Tous les contributeurs' }}
+              ({{ focusSortedItems().length }})
+            </h2>
+            <div class="table-toolbar-actions">
+              <div class="segmented-control" role="group" aria-label="Unité d'affichage Focus">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.seg-active]="focusValueMode() === 'days'"
+                  (click)="setFocusValueMode('days')"
+                >
+                  Jours (JH)
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.seg-active]="focusValueMode() === 'pct'"
+                  (click)="setFocusValueMode('pct')"
+                >
+                  % de la ligne
+                </button>
+              </div>
+            </div>
+          </div>
+
+          @if (focusSortedItems().length === 0) {
+            <div class="empty-state">
+              Aucun élément trouvé pour ces critères.
+            </div>
+          } @else {
+            <div class="table-scroll myp-table-scroll">
+              <table class="data-table myp-table">
+                <thead>
+                  <tr>
+                    <th class="col-check" title="Cocher pour comparer sur le graphique">Cmp</th>
+                    <th class="col-project">
+                      <button type="button" class="sort-btn" (click)="toggleFocusSort('label')">
+                        {{ focusAxis() === 'parents' ? 'Lot / Parent direct' : 'Collaborateur' }}
+                        {{ focusSortIndicator('label') }}
+                      </button>
+                    </th>
+                    <th class="col-type">
+                      {{ focusAxis() === 'parents' ? 'Type' : 'Profil' }}
+                    </th>
+                    <th class="col-years-count num">
+                      <button type="button" class="sort-btn sort-btn-right" (click)="toggleFocusSort('activeYears')">
+                        Ans {{ focusSortIndicator('activeYears') }}
+                      </button>
+                    </th>
+                    @for (cov of baseOverview().yearCoverages; track cov.year) {
+                      <th class="num col-year">
+                        <button
+                          type="button"
+                          class="sort-btn sort-btn-right"
+                          (click)="toggleFocusSort(focusYearSortKey(cov.year))"
+                        >
+                          {{ cov.year }} {{ focusSortIndicator(focusYearSortKey(cov.year)) }}
+                        </button>
+                        @if (cov.isPartial) {
+                          <span class="year-partial-tag">M{{ cov.minMonth }}–M{{ cov.maxMonth }}</span>
+                        }
+                      </th>
+                    }
+                    <th class="num col-evol">
+                      <button type="button" class="sort-btn sort-btn-right" (click)="toggleFocusSort('evolution')">
+                        Évol. {{ focusSortIndicator('evolution') }}
+                      </button>
+                    </th>
+                    <th class="num col-share">
+                      <button type="button" class="sort-btn sort-btn-right" (click)="toggleFocusSort('share')">
+                        Part {{ focusSortIndicator('share') }}
+                      </button>
+                    </th>
+                    <th class="num total-col col-total">
+                      <button type="button" class="sort-btn sort-btn-right" (click)="toggleFocusSort('total')">
+                        Total (JH) {{ focusSortIndicator('total') }}
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (item of focusSortedItems(); track item.key) {
+                    <tr [class.row-selected]="isFocusItemSelected(item.key)">
+                      <td class="col-check">
+                        <input
+                          type="checkbox"
+                          [checked]="isFocusItemSelected(item.key)"
+                          [attr.aria-label]="'Comparer ' + item.label"
+                          (change)="toggleFocusItemSelection(item.key)"
+                        />
+                      </td>
+                      <td class="col-project">
+                        <div class="project-cell">
+                          <div class="project-title-line">
+                            @if (item.code) {
+                              <span class="project-code">{{ item.code }}</span>
+                            }
+                            <span class="project-name" [title]="item.label">{{ item.label }}</span>
+                            <span
+                              class="lifecycle-pill"
+                              [class.lifecycle-active]="item.lifecycleStatus === 'active'"
+                              [class.lifecycle-new]="item.lifecycleStatus === 'new'"
+                              [class.lifecycle-completed]="item.lifecycleStatus === 'completed'"
+                            >
+                              {{ getLifecycleLabel(item.lifecycleStatus) }}
+                            </span>
+                          </div>
+                          @if (item.subtitle) {
+                            <span class="renamed-hint">{{ item.subtitle }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td class="col-type">
+                        <span
+                          class="badge"
+                          [class.badge-lot]="item.badgeLabel === 'Lot' || item.badgeLabel === 'Interne'"
+                          [class.badge-evolution]="item.badgeLabel === 'Evolution'"
+                          [class.badge-maintenance]="item.badgeLabel === 'Maintenance' || item.badgeLabel === 'Externe'"
+                          [class.badge-default]="item.badgeLabel !== 'Lot' && item.badgeLabel !== 'Interne' && item.badgeLabel !== 'Evolution' && item.badgeLabel !== 'Maintenance' && item.badgeLabel !== 'Externe'"
+                        >
+                          {{ item.badgeLabel || '—' }}
+                        </span>
+                      </td>
+                      <td class="num col-years-count">{{ item.activeYearsCount }}</td>
+
+                      @for (year of fov.years; track year) {
+                        <td
+                          class="num col-year year-heat-cell"
+                          [style.--heat]="focusCellIntensity(item, year)"
+                          [class.num-muted]="(item.daysByYear[year] ?? 0) === 0"
+                        >
+                          @if ((item.daysByYear[year] ?? 0) > 0) {
+                            @if (focusValueMode() === 'days') {
+                              {{ formatDaysFixed(item.daysByYear[year]) }}
+                            } @else {
+                              {{ formatPct(item.pctByYear[year]) }}
+                            }
+                          } @else {
+                            —
+                          }
+                        </td>
+                      }
+
+                      <td
+                        class="num col-evol"
+                        [title]="focusEvolutionTitle(item)"
+                        [class.evol-up]="item.evolutionPct !== null && item.evolutionPct > 0"
+                        [class.evol-down]="item.evolutionPct !== null && item.evolutionPct < 0"
+                        [class.num-muted]="item.evolutionPct === null"
+                      >
+                        {{ formatFocusEvolution(item) }}
+                      </td>
+                      <td class="num col-share">
+                        {{ item.shareOfActivityPct.toFixed(1).replace('.', ',') }} %
+                      </td>
+                      <td class="num total-col col-total">
+                        {{ formatDaysFixed(item.totalDays) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+
+                <tfoot>
+                  <tr class="total-row">
+                    <td colspan="4">
+                      Total filtré ({{ focusSortedItems().length }} ligne(s))
+                    </td>
+                    @for (year of fov.years; track year) {
+                      <td class="num">
+                        {{ formatDaysFixed(fov.totalsByYear[year]) }}
+                      </td>
+                    }
+                    <td class="num">—</td>
+                    <td class="num">
+                      {{ fov.activityTotalDays > 0 ? ((fov.totalDays / fov.activityTotalDays) * 100).toFixed(1).replace('.', ',') + ' %' : '—' }}
+                    </td>
+                    <td class="num total-col">
+                      {{ formatDaysFixed(fov.totalDays) }}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  } @else {
   <!-- En-tête multi-annuel -->
   <header class="myp-header">
     <div class="myp-header-title">
@@ -72,7 +542,7 @@
         <input
           id="myp-search"
           type="search"
-          placeholder="Code, libellé, ancien nom, chantier…"
+          placeholder="Code, projet, lot, ancien nom, chantier…"
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
         />
@@ -356,6 +826,7 @@
                   Total (JH) {{ sortIndicator('total') }}
                 </button>
               </th>
+              <th class="col-action">Focus</th>
             </tr>
           </thead>
 
@@ -405,6 +876,16 @@
                         {{ row.historicalLabels.length }} ancien(s) libellé(s)
                       </span>
                     }
+                    @if (row.matchedParentLabels.length > 0) {
+                      <button
+                        type="button"
+                        class="matched-lot-pill"
+                        title="Ouvrir le mode Focus filtré sur cette recherche"
+                        (click)="enterFocus(row.key, searchQuery())"
+                      >
+                        Lot : {{ row.matchedParentLabels.slice(0, 2).join(', ') }}@if (row.matchedParentLabels.length > 2) { +{{ row.matchedParentLabels.length - 2 }}} →
+                      </button>
+                    }
                   </div>
                 </td>
                 <td class="col-type">
@@ -444,22 +925,43 @@
                 <td class="num total-col col-total">
                   {{ formatDays(row.totalDays) || '0' }}
                 </td>
+                <td class="col-action">
+                  <button
+                    type="button"
+                    class="btn btn-sm focus-enter-btn"
+                    [attr.aria-label]="'Analyser les lots et contributeurs de ' + row.label"
+                    (click)="enterFocus(row.key)"
+                  >
+                    Analyser →
+                  </button>
+                </td>
               </tr>
 
               @if (expandedProjectKey() === row.key && expandedDetail(); as detail) {
                 <tr class="detail-row">
-                  <td [attr.colspan]="overview().years.length + 7" class="detail-cell">
+                  <td [attr.colspan]="overview().years.length + 8" class="detail-cell">
                     <div class="detail-panel">
-                      @if (row.historicalLabels.length > 0) {
-                        <div class="detail-history">
-                          <strong>Historique des libellés :</strong>
-                          @for (h of row.historicalLabels; track h.label) {
-                            <span class="history-tag">
-                              « {{ h.label }} » ({{ h.years.join(', ') }})
-                            </span>
-                          }
-                        </div>
-                      }
+                      <div class="detail-panel-top">
+                        @if (row.historicalLabels.length > 0) {
+                          <div class="detail-history">
+                            <strong>Historique des libellés :</strong>
+                            @for (h of row.historicalLabels; track h.label) {
+                              <span class="history-tag">
+                                « {{ h.label }} » ({{ h.years.join(', ') }})
+                              </span>
+                            }
+                          </div>
+                        } @else {
+                          <span class="detail-preview-note">Aperçu rapide (top 12)</span>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-primary"
+                          (click)="enterFocus(row.key)"
+                        >
+                          Analyser graphiquement les {{ detail.parents.length }} lots →
+                        </button>
+                      </div>
 
                       <div class="detail-grid">
                         <!-- Ventilation Lots / Parents directs -->
@@ -560,10 +1062,12 @@
               <td class="num total-col">
                 {{ formatDays(overview().kpis.totalDays) || '0' }}
               </td>
+              <td></td>
             </tr>
           </tfoot>
         </table>
       </div>
     }
   </section>
+  }
 </section>

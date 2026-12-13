@@ -2,8 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ChartConfiguration } from 'chart.js';
 import {
   aggregateMultiYearProjectsBase,
+  buildMultiYearFocusOverview,
   buildMultiYearProjectDetail,
   filterMultiYearProjectsOverview,
+  sortMultiYearFocusItems,
   sortMultiYearProjectRows,
 } from '../../core/aggregators';
 import {
@@ -12,6 +14,9 @@ import {
   DEFAULT_MULTI_YEAR_CATEGORIES,
   MAX_COMPARED_PROJECTS,
   MultiYearChartMode,
+  MultiYearFocusAxis,
+  MultiYearFocusItemRow,
+  MultiYearFocusSortKey,
   MultiYearLifecycleFilter,
   MultiYearProjectRow,
   MultiYearProjectsEntryFilters,
@@ -103,6 +108,20 @@ export class MultiYearProjectsComponent {
   protected readonly selectedProjectKeys = signal<string[]>([]);
   protected readonly selectionLimitNotice = signal<boolean>(false);
   protected readonly expandedProjectKey = signal<string | null>(null);
+
+  // État du mode Focus (drill-down sur une activité racine)
+  protected readonly focusedProjectKey = signal<string | null>(null);
+  protected readonly focusAxis = signal<MultiYearFocusAxis>('parents');
+  protected readonly focusSearch = signal<string>('');
+  protected readonly focusLifecycle = signal<MultiYearLifecycleFilter>('ALL');
+  protected readonly focusChantier = signal<string>('ALL');
+  protected readonly focusChartMode = signal<MultiYearChartMode>('stackedBar');
+  protected readonly focusIncludeOthers = signal<boolean>(true);
+  protected readonly focusValueMode = signal<MultiYearValueMode>('days');
+  protected readonly focusSelectedKeys = signal<string[]>([]);
+  protected readonly focusSelectionLimitNotice = signal<boolean>(false);
+  protected readonly focusSortKey = signal<MultiYearFocusSortKey>('total');
+  protected readonly focusSortDirection = signal<MultiYearSortDirection>('desc');
 
   protected readonly entryFilters = computed<MultiYearProjectsEntryFilters>(() => ({
     categories: this.selectedCategories(),
@@ -313,6 +332,265 @@ export class MultiYearProjectsComponent {
     );
   });
 
+  // ===================== MODE FOCUS (DRILL-DOWN) =====================
+
+  protected readonly focusedProjectRow = computed<MultiYearProjectRow | null>(() => {
+    const key = this.focusedProjectKey();
+    if (!key) return null;
+    return this.baseOverview().allRows.find((r) => r.key === key) ?? null;
+  });
+
+  protected readonly focusOverview = computed(() => {
+    const key = this.focusedProjectKey();
+    if (!key) return null;
+    const base = this.baseOverview();
+    return buildMultiYearFocusOverview(
+      this.store.unitEntriesAllYears(),
+      this.entryFilters(),
+      key,
+      base.years,
+      {
+        axis: this.focusAxis(),
+        search: this.focusSearch(),
+        lifecycle: this.focusLifecycle(),
+        chantier: this.focusChantier(),
+      }
+    );
+  });
+
+  protected readonly focusSortedItems = computed<MultiYearFocusItemRow[]>(() => {
+    const fov = this.focusOverview();
+    if (!fov) return [];
+    return sortMultiYearFocusItems(
+      fov.items,
+      this.focusSortKey(),
+      this.focusSortDirection()
+    );
+  });
+
+  protected readonly focusActiveSelectedKeys = computed(() => {
+    const fov = this.focusOverview();
+    if (!fov) return [];
+    const visible = new Set(fov.items.map((i) => i.key));
+    return this.focusSelectedKeys().filter((k) => visible.has(k));
+  });
+
+  protected readonly focusIsAutoTop5 = computed(
+    () => this.focusActiveSelectedKeys().length === 0
+  );
+
+  protected readonly focusComparedItems = computed<MultiYearFocusItemRow[]>(() => {
+    const fov = this.focusOverview();
+    if (!fov) return [];
+    const manualKeys = this.focusActiveSelectedKeys();
+    if (manualKeys.length > 0) {
+      const byKey = new Map(fov.items.map((i) => [i.key, i]));
+      return manualKeys
+        .map((k) => byKey.get(k))
+        .filter((i): i is MultiYearFocusItemRow => i !== undefined);
+    }
+    return fov.items.slice(0, AUTO_TOP_COMPARED_COUNT);
+  });
+
+  protected readonly focusRemainingItems = computed<MultiYearFocusItemRow[]>(() => {
+    const fov = this.focusOverview();
+    if (!fov) return [];
+    const displayed = new Set(this.focusComparedItems().map((i) => i.key));
+    return fov.items.filter((i) => !displayed.has(i.key));
+  });
+
+  protected readonly focusShowOthersSeries = computed(
+    () =>
+      this.focusChartMode() === 'stackedBar' &&
+      this.focusIncludeOthers() &&
+      this.focusRemainingItems().length > 0
+  );
+
+  protected readonly focusOthersDaysByYear = computed<Record<number, number>>(() => {
+    const fov = this.focusOverview();
+    const rec: Record<number, number> = {};
+    if (!fov) return rec;
+    for (const y of fov.years) rec[y] = 0;
+    for (const item of this.focusRemainingItems()) {
+      for (const y of fov.years) {
+        rec[y] = roundDays(rec[y] + (item.daysByYear[y] ?? 0));
+      }
+    }
+    return rec;
+  });
+
+  protected readonly focusChartConfig = computed<ChartConfiguration>(() => {
+    const ov = this.baseOverview();
+    const compared = this.focusComparedItems();
+    const mode = this.focusChartMode();
+    const labels = ov.yearCoverages.map((cov) => this.formatYearAxisLabel(cov));
+
+    const isLine = mode === 'line';
+    const isStacked = mode === 'stackedBar';
+
+    const datasets = compared.map((item, index) => {
+      const color: string = SERIES_PALETTE[index % SERIES_PALETTE.length];
+      const seriesLabel = this.truncateLabel(item.label, 38);
+      const data = ov.years.map((y) => item.daysByYear[y] ?? 0);
+
+      if (isLine) {
+        return {
+          label: seriesLabel,
+          data,
+          borderColor: color,
+          backgroundColor: color,
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.25,
+          fill: false,
+        };
+      }
+
+      return {
+        label: seriesLabel,
+        data,
+        backgroundColor: color,
+        borderColor: color,
+        borderWidth: 1,
+        borderRadius: isStacked ? 0 : 4,
+      };
+    });
+
+    if (this.focusShowOthersSeries()) {
+      const remaining = this.focusRemainingItems();
+      const othersByYear = this.focusOthersDaysByYear();
+      const unitWord = this.focusAxis() === 'parents' ? 'lots' : 'contributeurs';
+      datasets.push({
+        label: `Autres (${remaining.length} ${unitWord})`,
+        data: ov.years.map((y) => othersByYear[y] ?? 0),
+        backgroundColor: '#94a3b8',
+        borderColor: '#94a3b8',
+        borderWidth: 1,
+        borderRadius: 0,
+      });
+    }
+
+    return {
+      type: isLine ? 'line' : 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
+        },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              boxWidth: 12,
+              padding: 12,
+              font: { size: 12 },
+            },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const val = Number(ctx.parsed.y ?? 0);
+                return `${ctx.dataset.label}: ${formatDaysFixed(val)} j`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            stacked: isStacked,
+            grid: { display: false },
+          },
+          y: {
+            stacked: isStacked,
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Jours consommés (JH)',
+            },
+          },
+        },
+      },
+    };
+  });
+
+  protected readonly focusTableColumns = computed<ChartTableColumn[]>(() => {
+    const years = this.baseOverview().years;
+    const label =
+      this.focusAxis() === 'parents' ? 'Lot / Parent direct' : 'Contributeur';
+    return [
+      { key: 'item', label, align: 'left', isRowHeader: true },
+      ...years.map((y) => ({
+        key: `y_${y}`,
+        label: String(y),
+        align: 'right' as const,
+      })),
+      { key: 'total', label: 'Total (JH)', align: 'right', isTotal: true },
+    ];
+  });
+
+  protected readonly focusTableRows = computed<ChartTableRow[]>(() => {
+    const years = this.baseOverview().years;
+    const rows: ChartTableRow[] = this.focusComparedItems().map((item) => {
+      const cells: Record<string, string> = {
+        item: item.label,
+        total: formatDaysFixed(item.totalDays),
+      };
+      for (const y of years) {
+        cells[`y_${y}`] = formatDaysFixed(item.daysByYear[y]);
+      }
+      return { id: item.key, cells };
+    });
+
+    if (this.focusShowOthersSeries()) {
+      const remaining = this.focusRemainingItems();
+      const othersByYear = this.focusOthersDaysByYear();
+      const unitWord = this.focusAxis() === 'parents' ? 'lots' : 'contributeurs';
+      let othersTotal = 0;
+      const cells: Record<string, string> = {
+        item: `Autres (${remaining.length} ${unitWord})`,
+      };
+      for (const y of years) {
+        const val = othersByYear[y] ?? 0;
+        cells[`y_${y}`] = formatDaysFixed(val);
+        othersTotal = roundDays(othersTotal + val);
+      }
+      cells['total'] = formatDaysFixed(othersTotal);
+      rows.push({ id: '__OTHERS__', cells });
+    }
+
+    return rows;
+  });
+
+  protected readonly focusTableFooter = computed<ChartTableRow | null>(() => {
+    const years = this.baseOverview().years;
+    const compared = this.focusComparedItems();
+    if (compared.length === 0) return null;
+
+    const includeOthers = this.focusShowOthersSeries();
+    const othersByYear = this.focusOthersDaysByYear();
+    const cells: Record<string, string> = {
+      item: includeOthers ? 'Total filtré (100 %)' : 'Total sélection graphique',
+    };
+    let grandTotal = 0;
+    for (const y of years) {
+      let sum = 0;
+      for (const item of compared) {
+        sum = roundDays(sum + (item.daysByYear[y] ?? 0));
+      }
+      if (includeOthers) {
+        sum = roundDays(sum + (othersByYear[y] ?? 0));
+      }
+      cells[`y_${y}`] = formatDaysFixed(sum);
+      grandTotal = roundDays(grandTotal + sum);
+    }
+    cells['total'] = formatDaysFixed(grandTotal);
+    return { id: 'focus-footer', cells };
+  });
+
   protected isCategorySelected(cat: ActivityCategory): boolean {
     return this.selectedCategories().includes(cat);
   }
@@ -423,6 +701,145 @@ export class MultiYearProjectsComponent {
 
   protected toggleExpand(key: string): void {
     this.expandedProjectKey.set(this.expandedProjectKey() === key ? null : key);
+  }
+
+  // Actions du mode Focus
+  protected enterFocus(projectKey: string, initialSearch = ''): void {
+    this.focusedProjectKey.set(projectKey);
+    this.focusAxis.set('parents');
+    this.focusSearch.set(initialSearch);
+    this.focusLifecycle.set('ALL');
+    this.focusChantier.set('ALL');
+    this.focusChartMode.set('stackedBar');
+    this.focusIncludeOthers.set(true);
+    this.focusSelectedKeys.set([]);
+    this.focusSelectionLimitNotice.set(false);
+    this.focusSortKey.set('total');
+    this.focusSortDirection.set('desc');
+  }
+
+  protected exitFocus(): void {
+    this.focusedProjectKey.set(null);
+  }
+
+  protected setFocusAxis(axis: MultiYearFocusAxis): void {
+    if (this.focusAxis() === axis) return;
+    this.focusAxis.set(axis);
+    this.focusSearch.set('');
+    this.focusChantier.set('ALL');
+    this.focusSelectedKeys.set([]);
+    this.focusSelectionLimitNotice.set(false);
+    this.focusSortKey.set('total');
+    this.focusSortDirection.set('desc');
+  }
+
+  protected onFocusSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.focusSearch.set(input.value);
+  }
+
+  protected clearFocusSearch(): void {
+    this.focusSearch.set('');
+  }
+
+  protected onFocusLifecycleChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.focusLifecycle.set(select.value as MultiYearLifecycleFilter);
+  }
+
+  protected onFocusChantierChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.focusChantier.set(select.value);
+  }
+
+  protected setFocusChartMode(mode: MultiYearChartMode): void {
+    this.focusChartMode.set(mode);
+  }
+
+  protected onFocusIncludeOthersChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.focusIncludeOthers.set(input.checked);
+  }
+
+  protected setFocusValueMode(mode: MultiYearValueMode): void {
+    this.focusValueMode.set(mode);
+  }
+
+  protected toggleFocusSort(key: MultiYearFocusSortKey): void {
+    if (this.focusSortKey() === key) {
+      this.focusSortDirection.set(
+        this.focusSortDirection() === 'desc' ? 'asc' : 'desc'
+      );
+    } else {
+      this.focusSortKey.set(key);
+      this.focusSortDirection.set(key === 'label' ? 'asc' : 'desc');
+    }
+  }
+
+  protected focusSortIndicator(key: MultiYearFocusSortKey): string {
+    if (this.focusSortKey() !== key) return '';
+    return this.focusSortDirection() === 'desc' ? '↓' : '↑';
+  }
+
+  protected isFocusItemSelected(key: string): boolean {
+    return this.focusActiveSelectedKeys().includes(key);
+  }
+
+  protected toggleFocusItemSelection(key: string): void {
+    const current = this.focusActiveSelectedKeys();
+    if (current.includes(key)) {
+      this.focusSelectedKeys.set(current.filter((k) => k !== key));
+      this.focusSelectionLimitNotice.set(false);
+      return;
+    }
+    if (current.length >= MAX_COMPARED_PROJECTS) {
+      this.focusSelectionLimitNotice.set(true);
+      return;
+    }
+    this.focusSelectedKeys.set([...current, key]);
+    this.focusSelectionLimitNotice.set(false);
+  }
+
+  protected removeFocusItemFromSelection(key: string): void {
+    this.focusSelectedKeys.set(
+      this.focusActiveSelectedKeys().filter((k) => k !== key)
+    );
+    this.focusSelectionLimitNotice.set(false);
+  }
+
+  protected selectFocusTop5(): void {
+    const fov = this.focusOverview();
+    if (!fov) return;
+    this.focusSelectedKeys.set(
+      fov.items.slice(0, AUTO_TOP_COMPARED_COUNT).map((i) => i.key)
+    );
+    this.focusSelectionLimitNotice.set(false);
+  }
+
+  protected clearFocusSelection(): void {
+    this.focusSelectedKeys.set([]);
+    this.focusSelectionLimitNotice.set(false);
+  }
+
+  protected focusCellIntensity(item: MultiYearFocusItemRow, year: number): number {
+    const val = item.daysByYear[year] ?? 0;
+    if (val <= 0 || item.peakDays <= 0) return 0;
+    return Math.min(1, Math.max(0.12, val / item.peakDays));
+  }
+
+  protected formatFocusEvolution(item: MultiYearFocusItemRow): string {
+    if (item.evolutionPct === null) return '—';
+    const sign = item.evolutionPct > 0 ? '+' : '';
+    return `${sign}${item.evolutionPct.toFixed(1).replace('.', ',')} %`;
+  }
+
+  protected focusEvolutionTitle(item: MultiYearFocusItemRow): string {
+    if (!item.evolutionYears) return 'Évolution non calculable (1 seule année active)';
+    return `Variation ${item.evolutionYears[0]} → ${item.evolutionYears[1]}`;
+  }
+
+  protected focusYearSortKey(year: number): MultiYearFocusSortKey {
+    return `year:${year}`;
   }
 
   protected getSeriesColor(index: number): string {

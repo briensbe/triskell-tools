@@ -5,8 +5,10 @@ import {
   TimesheetEntry,
 } from '../models';
 import {
+  buildMultiYearFocusOverview,
   buildMultiYearProjectDetail,
   buildMultiYearProjectsOverview,
+  sortMultiYearFocusItems,
   sortMultiYearProjectRows,
 } from './multi-year-projects.aggregator';
 
@@ -130,6 +132,31 @@ describe('multi-year-projects.aggregator', () => {
       defaultFilters({ search: 'mobile' })
     );
     expect(byChantier.rows.map((r) => r.code)).toEqual(['2024_001']);
+
+    const entriesWithLots: TimesheetEntry[] = [
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        activiteRacine: "Enveloppe d'évolutions Sécurité",
+        typeParentDirect: 'Evolution',
+        libelleParentDirect: 'Obsolescence SOLR',
+        annee: 2024,
+        tempsSaisi: 50,
+      }),
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        activiteRacine: "Enveloppe d'évolutions Sécurité",
+        typeParentDirect: 'Evolution',
+        libelleParentDirect: 'Obsolescence SOLR',
+        annee: 2025,
+        tempsSaisi: 60,
+      }),
+    ];
+    const byLot = buildMultiYearProjectsOverview(
+      entriesWithLots,
+      defaultFilters({ search: 'solr' })
+    );
+    expect(byLot.rows.map((r) => r.code)).toEqual(['EVOL_SCE']);
+    expect(byLot.rows[0].matchedParentLabels).toEqual(['Obsolescence SOLR']);
   });
 
   it('filtre par défaut sur Projets (Lot) + Enveloppes (Evolution) pluri-annuels et permet d activer Maintenance', () => {
@@ -287,5 +314,111 @@ describe('multi-year-projects.aggregator', () => {
     ]);
     expect(detail.contributors[0].typeRessource).toBe('Externe');
     expect(detail.contributors[0].sharePct).toBe(70);
+  });
+
+  it('construit la vue Focus sur les axes parents et contributeurs avec filtres locaux et tri', () => {
+    const entries: TimesheetEntry[] = [
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        typeParentDirect: 'Evolution',
+        codeParentDirect: 'L_SOLR',
+        libelleParentDirect: 'Obsolescence SOLR',
+        chantier: 'Infra',
+        idRessource: 'R1',
+        ressource: 'Alice Martin',
+        typeRessource: 'Interne',
+        annee: 2024,
+        tempsSaisi: 100,
+      }),
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        typeParentDirect: 'Evolution',
+        codeParentDirect: 'L_SOLR',
+        libelleParentDirect: 'Obsolescence SOLR',
+        chantier: 'Infra',
+        idRessource: 'R1',
+        ressource: 'Alice Martin',
+        typeRessource: 'Interne',
+        annee: 2025,
+        tempsSaisi: 50,
+      }),
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        typeParentDirect: 'Evolution',
+        codeParentDirect: 'L_ANG',
+        libelleParentDirect: 'Obsolescence Angular',
+        chantier: 'Front',
+        idRessource: 'R2',
+        ressource: 'Bob Durand',
+        typeRessource: 'Externe',
+        annee: 2025,
+        tempsSaisi: 80,
+      }),
+      makeEntry({
+        codeActiviteRacine: 'EVOL_SCE',
+        typeParentDirect: 'Evolution',
+        codeParentDirect: 'L_PENTEST',
+        libelleParentDirect: 'Audit pentest',
+        chantier: 'Sécurité',
+        idRessource: 'R2',
+        ressource: 'Bob Durand',
+        typeRessource: 'Externe',
+        annee: 2024,
+        tempsSaisi: 40,
+      }),
+    ];
+
+    const focusParents = buildMultiYearFocusOverview(
+      entries,
+      defaultFilters(),
+      'EVOL_SCE',
+      [2024, 2025],
+      { axis: 'parents', search: 'obsolescence', lifecycle: 'ALL', chantier: 'ALL' }
+    );
+
+    expect(focusParents.totalParentsCount).toBe(3);
+    expect(focusParents.totalContributorsCount).toBe(2);
+    expect(focusParents.availableChantiers).toEqual(['Front', 'Infra', 'Sécurité']);
+    expect(focusParents.items.map((i) => i.label)).toEqual([
+      'Obsolescence SOLR',
+      'Obsolescence Angular',
+    ]);
+    expect(focusParents.totalsByYear).toEqual({ 2024: 100, 2025: 130 });
+    expect(focusParents.totalDays).toBe(230);
+
+    const completedOnly = buildMultiYearFocusOverview(
+      entries,
+      defaultFilters(),
+      'EVOL_SCE',
+      [2024, 2025],
+      { axis: 'parents', search: '', lifecycle: 'COMPLETED', chantier: 'ALL' }
+    );
+    expect(completedOnly.items.map((i) => i.label)).toEqual(['Audit pentest']);
+
+    const byChantier = buildMultiYearFocusOverview(
+      entries,
+      defaultFilters(),
+      'EVOL_SCE',
+      [2024, 2025],
+      { axis: 'parents', search: '', lifecycle: 'ALL', chantier: 'Front' }
+    );
+    expect(byChantier.items.map((i) => i.label)).toEqual(['Obsolescence Angular']);
+
+    const focusContributors = buildMultiYearFocusOverview(
+      entries,
+      defaultFilters(),
+      'EVOL_SCE',
+      [2024, 2025],
+      { axis: 'contributors', search: '', lifecycle: 'ALL', chantier: 'ALL' }
+    );
+    expect(focusContributors.items.map((i) => i.label)).toEqual([
+      'Alice Martin',
+      'Bob Durand',
+    ]);
+    expect(
+      sortMultiYearFocusItems(focusContributors.items, 'year:2025', 'desc').map(
+        (i) => i.label
+      )
+    ).toEqual(['Bob Durand', 'Alice Martin']);
   });
 });

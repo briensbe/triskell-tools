@@ -56,6 +56,8 @@ export interface MultiYearProjectRow {
   category: ActivityCategory;
   dominantParentType: string;
   chantiers: string[];
+  parentLabels: string[];
+  matchedParentLabels: string[];
   daysByYear: Record<number, number>;
   pctByYear: Record<number, number>;
   totalDays: number;
@@ -120,4 +122,53 @@ export interface MultiYearProjectDetail {
   totalDays: number;
   parents: MultiYearProjectBreakdownItem[];
   contributors: MultiYearProjectContributorItem[];
+}
+
+export type MultiYearFocusAxis = 'parents' | 'contributors';
+
+export type MultiYearFocusSortKey =
+  | 'label'
+  | 'total'
+  | 'share'
+  | 'evolution'
+  | 'activeYears'
+  | `year:${number}`;
+
+export interface MultiYearFocusFilters {
+  axis: MultiYearFocusAxis;
+  search: string;
+  lifecycle: MultiYearLifecycleFilter;
+  chantier: string;
+}
+
+export interface MultiYearFocusItemRow {
+  key: string;
+  code: string;
+  label: string;
+  subtitle: string;
+  badgeLabel: string;
+  chantier: string;
+  daysByYear: Record<number, number>;
+  pctByYear: Record<number, number>;
+  totalDays: number;
+  shareOfActivityPct: number;
+  activeYears: number[];
+  activeYearsCount: number;
+  peakDays: number;
+  evolutionPct: number | null;
+  evolutionYears: readonly [number, number] | null;
+  lifecycleStatus: ProjectLifecycleStatus;
+}
+
+export interface MultiYearFocusOverview {
+  projectKey: string;
+  axis: MultiYearFocusAxis;
+  years: number[];
+  items: MultiYearFocusItemRow[];
+  totalsByYear: Record<number, number>;
+  totalDays: number;
+  activityTotalDays: number;
+  totalParentsCount: number;
+  totalContributorsCount: number;
+  availableChantiers: string[];
 }

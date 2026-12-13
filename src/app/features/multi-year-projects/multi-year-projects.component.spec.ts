@@ -157,4 +157,97 @@ describe('MultiYearProjectsComponent', () => {
     expect(text).toContain('Lot PAS');
     expect(text).toContain('Bob DUPONT');
   });
+
+  it('entre en mode Focus, conserve l état global au retour, gère la tranche Autres et la bascule Lots/Contributeurs', () => {
+    const entries: TimesheetEntry[] = [];
+    for (let i = 1; i <= 7; i++) {
+      entries.push(
+        makeEntry({
+          codeActiviteRacine: 'EVOL_SCE',
+          activiteRacine: 'Enveloppe Sécurité',
+          typeParentDirect: 'Evolution',
+          codeParentDirect: `L${i}`,
+          libelleParentDirect: i <= 6 ? `Obsolescence Lot ${i}` : 'Audit Pentest',
+          idRessource: `R${(i % 2) + 1}`,
+          ressource: i % 2 === 0 ? 'Alice MARTIN' : 'Bob DUPONT',
+          annee: 2024,
+          tempsSaisi: i * 10,
+        }),
+        makeEntry({
+          codeActiviteRacine: 'EVOL_SCE',
+          activiteRacine: 'Enveloppe Sécurité',
+          typeParentDirect: 'Evolution',
+          codeParentDirect: `L${i}`,
+          libelleParentDirect: i <= 6 ? `Obsolescence Lot ${i}` : 'Audit Pentest',
+          idRessource: `R${(i % 2) + 1}`,
+          ressource: i % 2 === 0 ? 'Alice MARTIN' : 'Bob DUPONT',
+          annee: 2025,
+          tempsSaisi: i * 12,
+        })
+      );
+    }
+
+    const fixture = createComponent(entries);
+    const comp = fixture.componentInstance as unknown as {
+      searchQuery: { set: (v: string) => void; (): string };
+      toggleProjectSelection: (k: string) => void;
+      activeSelectedKeys: () => string[];
+      enterFocus: (k: string) => void;
+      exitFocus: () => void;
+      setFocusAxis: (a: 'parents' | 'contributors') => void;
+      focusSearch: { set: (v: string) => void };
+      setFocusChartMode: (m: 'groupedBar' | 'line' | 'stackedBar') => void;
+      toggleFocusItemSelection: (k: string) => void;
+      focusChartConfig: () => {
+        type: string;
+        data: { datasets: { label: string }[] };
+      };
+      focusSortedItems: () => { label: string }[];
+    };
+
+    // État global avant entrée en Focus
+    comp.searchQuery.set('Sécurité');
+    comp.toggleProjectSelection('EVOL_SCE');
+    fixture.detectChanges();
+
+    // Entrée en mode Focus
+    comp.enterFocus('EVOL_SCE');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Tous les projets');
+    expect(text).toContain('Enveloppe Sécurité');
+    expect(comp.focusSortedItems()).toHaveLength(7);
+
+    // En barres empilées avec 7 lots, Top 5 + série "Autres (2 lots)" = 6 datasets
+    const stackedLabels = comp
+      .focusChartConfig()
+      .data.datasets.map((d) => d.label);
+    expect(stackedLabels).toHaveLength(6);
+    expect(stackedLabels[5]).toBe('Autres (2 lots)');
+
+    // Recherche locale "Obsolescence" filtre tableau + graphique (6 lots -> Top 5 + Autres 1 lot)
+    comp.focusSearch.set('Obsolescence');
+    fixture.detectChanges();
+    expect(comp.focusSortedItems()).toHaveLength(6);
+
+    // Sélection manuelle + mode Courbes (pas de tranche Autres)
+    comp.toggleFocusItemSelection('L1');
+    comp.toggleFocusItemSelection('L2');
+    comp.setFocusChartMode('line');
+    fixture.detectChanges();
+    expect(comp.focusChartConfig().type).toBe('line');
+    expect(comp.focusChartConfig().data.datasets).toHaveLength(2);
+
+    // Bascule sur l'axe Contributeurs
+    comp.setFocusAxis('contributors');
+    fixture.detectChanges();
+    expect(comp.focusSortedItems()).toHaveLength(2);
+
+    // Retour à la liste globale : l'état global est intact
+    comp.exitFocus();
+    fixture.detectChanges();
+    expect(comp.searchQuery()).toBe('Sécurité');
+    expect(comp.activeSelectedKeys()).toEqual(['EVOL_SCE']);
+  });
 });

@@ -1,19 +1,37 @@
-.myp-view {
+.myp-view,
+.myp-header,
+.chart-title-block,
+.project-cell {
   display: flex;
   flex-direction: column;
+}
+
+.myp-view {
   gap: 1rem;
 }
 
 .myp-header {
-  display: flex;
-  flex-direction: column;
   gap: 0.25rem;
 }
 
-.myp-header-title {
+.myp-header-title,
+.kpi-years-strip,
+.category-toggles,
+.scope-toggle,
+.chart-controls,
+.selected-chips,
+.project-title-line,
+.detail-history,
+.detail-panel-top,
+.focus-breadcrumb,
+.focus-title-group,
+.focus-axis-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.myp-header-title {
   gap: 0.65rem;
 }
 
@@ -31,11 +49,19 @@
 }
 
 .scope-badge,
+.unit-badge,
+.cat-pill,
+.project-chip,
+.lifecycle-pill,
+.matched-lot-pill {
+  border-radius: 999px;
+}
+
+.scope-badge,
 .unit-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 600;
 }
@@ -50,10 +76,7 @@
   color: var(--color-text);
 }
 
-/* Mini-totaux par année dans la carte KPI */
 .kpi-years-strip {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 0.2rem;
 }
@@ -130,9 +153,6 @@
 
 .category-toggles,
 .scope-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.4rem;
 }
 
@@ -147,14 +167,12 @@
 
 .cat-pill {
   padding: 0.26rem 0.65rem;
-  border-radius: 999px;
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .cat-pill:hover {
@@ -173,10 +191,7 @@
   color: #ffffff;
 }
 
-/* Panneau graphique comparatif */
 .chart-title-block {
-  display: flex;
-  flex-direction: column;
   gap: 0.15rem;
 }
 
@@ -186,9 +201,6 @@
 }
 
 .chart-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.5rem;
 }
 
@@ -202,8 +214,6 @@
 }
 
 .selected-chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.45rem;
   margin-bottom: 0.75rem;
 }
@@ -215,7 +225,6 @@
   padding: 0.22rem 0.55rem;
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
   font-size: 0.78rem;
 }
 
@@ -321,15 +330,10 @@
 }
 
 .project-cell {
-  display: flex;
-  flex-direction: column;
   gap: 0.15rem;
 }
 
 .project-title-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.4rem;
 }
 
@@ -358,7 +362,6 @@
 .lifecycle-pill {
   display: inline-block;
   padding: 0.08rem 0.42rem;
-  border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 600;
 }
@@ -420,9 +423,6 @@
 }
 
 .detail-history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.45rem;
   font-size: 0.8rem;
   color: var(--color-text-muted);
@@ -499,4 +499,88 @@
 
 .mini-total {
   font-weight: 600;
+}
+
+/* Mode Focus (drill-down) */
+.col-action {
+  text-align: center;
+  width: 6.5rem;
+}
+
+.focus-enter-btn {
+  white-space: nowrap;
+}
+
+.detail-panel-top {
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.detail-preview-note {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.focus-breadcrumb {
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.breadcrumb-sep {
+  color: var(--color-text-subtle);
+  font-weight: 600;
+}
+
+.focus-title-group {
+  gap: 0.5rem;
+}
+
+.focus-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.focus-history-bar {
+  padding: 0.45rem 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.focus-axis-bar {
+  flex-basis: 100%;
+  gap: 0.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.focus-others-toggle {
+  padding-bottom: 0;
+  font-size: 0.8rem;
+}
+
+.col-share {
+  width: 5.5rem;
+}
+
+.matched-lot-pill {
+  align-self: flex-start;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  padding: 0.08rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.matched-lot-pill:hover {
+  background: var(--color-primary);
+  color: #fff;
 }

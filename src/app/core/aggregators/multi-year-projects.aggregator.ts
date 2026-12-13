@@ -2,6 +2,10 @@ import {
   ActivityCategory,
   CONSOLIDATED_TIMESHEET_STATUSES,
   HistoricalLabelEntry,
+  MultiYearFocusFilters,
+  MultiYearFocusItemRow,
+  MultiYearFocusOverview,
+  MultiYearFocusSortKey,
   MultiYearLifecycleFilter,
   MultiYearProjectBreakdownItem,
   MultiYearProjectContributorItem,
@@ -135,6 +139,7 @@ export function aggregateMultiYearProjectsBase(
     categoryDays: Map<ActivityCategory, number>;
     parentTypeDays: Map<string, number>;
     chantiers: Set<string>;
+    parentLabels: Set<string>;
     daysByYear: Map<number, number>;
     totalDays: number;
     interneDays: number;
@@ -158,6 +163,7 @@ export function aggregateMultiYearProjectsBase(
         categoryDays: new Map(),
         parentTypeDays: new Map(),
         chantiers: new Set(),
+        parentLabels: new Set(),
         daysByYear: new Map(),
         totalDays: 0,
         interneDays: 0,
@@ -187,6 +193,9 @@ export function aggregateMultiYearProjectsBase(
 
     if (e.chantier.trim()) {
       acc.chantiers.add(e.chantier.trim());
+    }
+    if (e.libelleParentDirect.trim()) {
+      acc.parentLabels.add(e.libelleParentDirect.trim());
     }
 
     acc.daysByYear.set(
@@ -303,6 +312,10 @@ export function aggregateMultiYearProjectsBase(
         category,
         dominantParentType,
         chantiers: [...acc.chantiers].sort((a, b) => a.localeCompare(b, 'fr')),
+        parentLabels: [...acc.parentLabels].sort((a, b) =>
+          a.localeCompare(b, 'fr')
+        ),
+        matchedParentLabels: [],
         daysByYear,
         pctByYear,
         totalDays: acc.totalDays,
@@ -353,21 +366,22 @@ export function filterMultiYearProjectsOverview(
     : viewFilters.scope;
   const query = normalizeSearchText(viewFilters.search);
 
-  const rows = base.allRows.filter((row) => {
+  const rows: MultiYearProjectRow[] = [];
+  for (const row of base.allRows) {
     if (effectiveScope === 'multiYear' && row.activeYearsCount < 2) {
-      return false;
+      continue;
     }
     if (
       viewFilters.lifecycle === 'ACTIVE' &&
       row.lifecycleStatus === 'completed'
     ) {
-      return false;
+      continue;
     }
     if (
       viewFilters.lifecycle === 'COMPLETED' &&
       row.lifecycleStatus !== 'completed'
     ) {
-      return false;
+      continue;
     }
     if (query) {
       const matchesCode = normalizeSearchText(row.code).includes(query);
@@ -378,12 +392,27 @@ export function filterMultiYearProjectsOverview(
       const matchesChantier = row.chantiers.some((c) =>
         normalizeSearchText(c).includes(query)
       );
-      if (!matchesCode && !matchesLabel && !matchesHistory && !matchesChantier) {
-        return false;
+      const matchedParents = row.parentLabels.filter((p) =>
+        normalizeSearchText(p).includes(query)
+      );
+      if (
+        !matchesCode &&
+        !matchesLabel &&
+        !matchesHistory &&
+        !matchesChantier &&
+        matchedParents.length === 0
+      ) {
+        continue;
       }
+      rows.push(
+        matchedParents.length > 0
+          ? { ...row, matchedParentLabels: matchedParents }
+          : row
+      );
+    } else {
+      rows.push(row);
     }
-    return true;
-  });
+  }
 
   const totalsByYear: Record<number, number> = {};
   for (const y of base.years) {
@@ -592,4 +621,204 @@ export function buildMultiYearProjectDetail(
     parents,
     contributors,
   };
+}
+
+/**
+ * Construit la vue Focus (drill-down) d'une activité racine selon l'axe choisi
+ * (`parents` = Lots / Parents directs, `contributors` = Contributeurs), avec filtres locaux.
+ */
+export function buildMultiYearFocusOverview(
+  entries: readonly TimesheetEntry[],
+  entryFilters: MultiYearProjectsEntryFilters,
+  projectKey: string,
+  years: readonly number[],
+  focusFilters: MultiYearFocusFilters
+): MultiYearFocusOverview {
+  const detail = buildMultiYearProjectDetail(
+    entries,
+    entryFilters,
+    projectKey,
+    years
+  );
+
+  const maxYear = years.length > 0 ? years[years.length - 1] : 0;
+  const availableChantiers = [
+    ...new Set(detail.parents.map((p) => p.chantier).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, 'fr'));
+
+  const buildRow = (params: {
+    key: string;
+    code: string;
+    label: string;
+    subtitle: string;
+    badgeLabel: string;
+    chantier: string;
+    daysByYear: Record<number, number>;
+    totalDays: number;
+  }): MultiYearFocusItemRow => {
+    const pctByYear: Record<number, number> = {};
+    const activeYears: number[] = [];
+    let peakDays = 0;
+
+    for (const y of years) {
+      const val = roundDays(params.daysByYear[y] ?? 0);
+      pctByYear[y] = pct(val, params.totalDays);
+      if (val > 0) {
+        activeYears.push(y);
+        if (val > peakDays) peakDays = val;
+      }
+    }
+
+    let evolutionPct: number | null = null;
+    let evolutionYears: readonly [number, number] | null = null;
+    if (activeYears.length >= 2) {
+      const prevY = activeYears[activeYears.length - 2];
+      const lastY = activeYears[activeYears.length - 1];
+      const prevVal = params.daysByYear[prevY] ?? 0;
+      const lastVal = params.daysByYear[lastY] ?? 0;
+      evolutionYears = [prevY, lastY];
+      if (prevVal > 0) {
+        evolutionPct = Math.round(((lastVal - prevVal) / prevVal) * 1000) / 10;
+      }
+    }
+
+    let lifecycleStatus: ProjectLifecycleStatus;
+    if ((params.daysByYear[maxYear] ?? 0) > 0) {
+      lifecycleStatus = activeYears.some((y) => y < maxYear) ? 'active' : 'new';
+    } else {
+      lifecycleStatus = 'completed';
+    }
+
+    return {
+      ...params,
+      pctByYear,
+      shareOfActivityPct: pct(params.totalDays, detail.totalDays),
+      activeYears,
+      activeYearsCount: activeYears.length,
+      peakDays,
+      evolutionPct,
+      evolutionYears,
+      lifecycleStatus,
+    };
+  };
+
+  const rawItems: MultiYearFocusItemRow[] =
+    focusFilters.axis === 'parents'
+      ? detail.parents.map((p) =>
+          buildRow({
+            key: p.key,
+            code: p.code,
+            label: p.label,
+            subtitle: p.chantier && p.chantier !== p.label ? p.chantier : '',
+            badgeLabel: p.typeParentDirect,
+            chantier: p.chantier,
+            daysByYear: p.daysByYear,
+            totalDays: p.totalDays,
+          })
+        )
+      : detail.contributors.map((c) =>
+          buildRow({
+            key: c.key,
+            code: '',
+            label: c.ressource,
+            subtitle: c.siteRessource,
+            badgeLabel: c.typeRessource,
+            chantier: '',
+            daysByYear: c.daysByYear,
+            totalDays: c.totalDays,
+          })
+        );
+
+  const query = normalizeSearchText(focusFilters.search);
+
+  const items = rawItems.filter((item) => {
+    if (
+      focusFilters.axis === 'parents' &&
+      focusFilters.chantier !== 'ALL' &&
+      item.chantier !== focusFilters.chantier
+    ) {
+      return false;
+    }
+    if (
+      focusFilters.lifecycle === 'ACTIVE' &&
+      item.lifecycleStatus === 'completed'
+    ) {
+      return false;
+    }
+    if (
+      focusFilters.lifecycle === 'COMPLETED' &&
+      item.lifecycleStatus !== 'completed'
+    ) {
+      return false;
+    }
+    if (query) {
+      const haystacks = [
+        item.code,
+        item.label,
+        item.subtitle,
+        item.badgeLabel,
+        item.chantier,
+      ];
+      if (!haystacks.some((h) => normalizeSearchText(h).includes(query))) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const totalsByYear: Record<number, number> = {};
+  for (const y of years) totalsByYear[y] = 0;
+
+  let totalDays = 0;
+  for (const item of items) {
+    totalDays = roundDays(totalDays + item.totalDays);
+    for (const y of years) {
+      totalsByYear[y] = roundDays(totalsByYear[y] + (item.daysByYear[y] ?? 0));
+    }
+  }
+
+  return {
+    projectKey,
+    axis: focusFilters.axis,
+    years: [...years],
+    items,
+    totalsByYear,
+    totalDays,
+    activityTotalDays: detail.totalDays,
+    totalParentsCount: detail.parents.length,
+    totalContributorsCount: detail.contributors.length,
+    availableChantiers,
+  };
+}
+
+/** Trie les lignes d'éléments du mode Focus de façon déterministe. */
+export function sortMultiYearFocusItems(
+  items: readonly MultiYearFocusItemRow[],
+  sortKey: MultiYearFocusSortKey,
+  direction: MultiYearSortDirection
+): MultiYearFocusItemRow[] {
+  const dir = direction === 'asc' ? 1 : -1;
+  return [...items].sort((a, b) => {
+    let cmp = 0;
+    if (sortKey === 'label') {
+      cmp = a.label.localeCompare(b.label, 'fr');
+    } else if (sortKey === 'total') {
+      cmp = a.totalDays - b.totalDays;
+    } else if (sortKey === 'share') {
+      cmp = a.shareOfActivityPct - b.shareOfActivityPct;
+    } else if (sortKey === 'activeYears') {
+      cmp = a.activeYearsCount - b.activeYearsCount;
+    } else if (sortKey === 'evolution') {
+      if (a.evolutionPct === null && b.evolutionPct === null) cmp = 0;
+      else if (a.evolutionPct === null) return 1;
+      else if (b.evolutionPct === null) return -1;
+      else cmp = a.evolutionPct - b.evolutionPct;
+    } else if (sortKey.startsWith('year:')) {
+      const year = Number(sortKey.slice(5));
+      cmp = (a.daysByYear[year] ?? 0) - (b.daysByYear[year] ?? 0);
+    }
+
+    if (cmp !== 0) return cmp * dir;
+    return b.totalDays - a.totalDays || a.label.localeCompare(b.label, 'fr');
+  });
 }
