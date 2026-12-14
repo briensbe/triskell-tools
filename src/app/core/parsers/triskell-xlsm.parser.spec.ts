@@ -132,6 +132,18 @@ function buildMockWorkbook(options: {
 }
 
 describe('parseTriskellBuffer', () => {
+  it('normalise la colonne tri sérialisée en notation scientifique', () => {
+    const row = (tri: string): (string | number)[] => [
+      143, 'Interne', 'Julien BREDA', 'Annecy', 7277, 'T', tri, 1, 1, 'Submitted',
+      'U', 'D', 'C', 'L', '', 'P', 'L', 'T', 'R', 'A', 2026, '02/01/2026', '02/01/2026', '1 / 2026',
+    ];
+    const dataset = parseTriskellBuffer(
+      buildMockWorkbook({ rows: [row('2.0260102E7'), row('20260103.0')] }),
+      'sci.xlsm'
+    );
+    expect(dataset.entries.map((e) => e.tri)).toEqual(['20260102', '20260103']);
+  });
+
   it('parse un fichier .xlsm valide et normalise les 24 colonnes', () => {
     const buffer = buildMockWorkbook({
       rows: [

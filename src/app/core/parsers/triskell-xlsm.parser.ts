@@ -235,6 +235,15 @@ function toNumber(raw: string | undefined, fallback = 0): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** Une cellule numérique peut être sérialisée en "2.0260101E7" ou "20260101.0" : on revient à "yyyyMMdd". */
+function normalizeTri(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim();
+  if (/^\d{8}$/.test(trimmed) || !/^\d+(\.\d+)?([eE][+-]?\d+)?$/.test(trimmed)) {
+    return trimmed;
+  }
+  return String(Math.round(Number(trimmed)));
+}
+
 function parseIsoDate(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -411,7 +420,7 @@ export function parseTriskellBuffer(
       iSiteRessource !== undefined ? (row[iSiteRessource] ?? '').trim() : '',
     idTache: (row[iIdTache] ?? '').trim(),
     tache: (row[iTache] ?? '').trim(),
-    tri: (row[iTri] ?? '').trim(),
+    tri: normalizeTri(row[iTri]),
     mois: Math.trunc(toNumber(row[iMois], 0)),
     tempsSaisi: roundDays(toNumber(row[iTempsSaisi], 0)),
     statutFeuilleTemps: (row[iStatut] ?? '').trim(),
