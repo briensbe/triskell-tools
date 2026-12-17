@@ -106,7 +106,7 @@ describe('buildTimesheetAnomalies', () => {
     const entries = [
       ...days({}, FULL_WEEKS.slice(0, 5)),
       ...days({ statutFeuilleTemps: 'Booked' }, ['20261207']), // S50 en cours
-      ...days({ statutFeuilleTemps: 'Booked' }, ['20261214', '20261215', '20261216', '20261217', '20261218']), // S51 future complète
+      ...days({}, ['20261214', '20261215', '20261216', '20261217', '20261218']), // S51 future complète et soumise
     ];
     const res = buildTimesheetAnomalies(entries, BASE);
     const row = cells(res, 'Alice MARTIN');
@@ -117,16 +117,20 @@ describe('buildTimesheetAnomalies', () => {
     expect(s51).toMatchObject({ state: 'future', incomplete: false, unsubmitted: false });
   });
 
-  it('signale une semaine future partiellement saisie comme incomplète, sans la marquer non soumise', () => {
+  it('signale une semaine future partielle comme incomplète et non soumise, et une semaine future complète non soumise', () => {
     const entries = [
       ...days({}, FULL_WEEKS.slice(0, 5)),
       ...days({ statutFeuilleTemps: 'Booked' }, ['20261214']), // S51 future : 1 jour sur 5
+      ...days({ statutFeuilleTemps: 'Booked' }, ['20261221', '20261222', '20261223', '20261224', '20261225']), // S52 complète
     ];
-    const res = buildTimesheetAnomalies(entries, BASE);
-    const s51 = cells(res, 'Alice MARTIN')[5];
+    const res = buildTimesheetAnomalies(entries, { ...BASE, endWeek: { year: 2026, week: 52 } });
+    const row = cells(res, 'Alice MARTIN');
+    const s51 = row[5];
+    const s52 = row[6];
 
-    expect(s51).toMatchObject({ state: 'anomaly', incomplete: true, unsubmitted: false, totalDays: 1, expectedDays: 5 });
+    expect(s51).toMatchObject({ state: 'anomaly', incomplete: true, unsubmitted: true, totalDays: 1, expectedDays: 5 });
     expect(s51.days[1]).toMatchObject({ totalDays: 0, inPresence: true });
+    expect(s52).toMatchObject({ state: 'anomaly', incomplete: false, unsubmitted: true });
   });
 
   it('évalue la semaine dès le samedi une fois le vendredi passé', () => {
