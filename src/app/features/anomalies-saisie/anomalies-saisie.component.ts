@@ -84,7 +84,18 @@ export class AnomaliesSaisieComponent {
   protected readonly formatTriShort = formatTriShort;
 
   protected readonly startKey = signal(weekKey(this.defaultStart));
-  protected readonly endKey = signal(weekKey(this.currentWeek));
+  /** Dernière semaine saisie, au minimum la semaine en cours. */
+  private readonly latestWeek = computed(() => {
+    let maxTri = '';
+    for (const entry of this.store.unitEntriesAllYears()) {
+      if (entry.tri.length === 8 && entry.tri > maxTri) maxTri = entry.tri;
+    }
+    const maxDate = maxTri ? parseTri(maxTri) : null;
+    const week = maxDate ? isoWeekOf(maxDate) : null;
+    return week && compareWeeks(week, this.currentWeek) > 0 ? week : this.currentWeek;
+  });
+  private readonly endKeyOverride = signal<string | null>(null);
+  protected readonly endKey = computed(() => this.endKeyOverride() ?? weekKey(this.latestWeek()));
   protected readonly typeFilter = signal<AnomalyTypeFilter>('ALL');
   protected readonly search = signal('');
   protected readonly sortKey = signal<AnomalySortKey>('ressource');
@@ -126,7 +137,7 @@ export class AnomaliesSaisieComponent {
     if (minDate && compareWeeks(isoWeekOf(minDate), oldest) < 0) {
       oldest = isoWeekOf(minDate);
     }
-    return listWeeks(oldest, this.currentWeek).map((week) => ({
+    return listWeeks(oldest, this.latestWeek()).map((week) => ({
       key: weekKey(week),
       label: this.weekOptionLabel(week),
     }));
@@ -134,7 +145,7 @@ export class AnomaliesSaisieComponent {
 
   protected readonly result = computed(() => {
     const startWeek = parseWeekKey(this.startKey()) ?? this.defaultStart;
-    const endWeek = parseWeekKey(this.endKey()) ?? this.currentWeek;
+    const endWeek = parseWeekKey(this.endKey()) ?? this.latestWeek();
     return buildTimesheetAnomalies(this.store.unitEntriesAllYears(), {
       startWeek,
       endWeek,
@@ -181,7 +192,7 @@ export class AnomaliesSaisieComponent {
   }
 
   protected onEndChange(event: Event): void {
-    this.endKey.set((event.target as HTMLSelectElement).value);
+    this.endKeyOverride.set((event.target as HTMLSelectElement).value);
   }
 
   protected onTypeChange(event: Event): void {

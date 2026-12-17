@@ -104,8 +104,13 @@ function buildCell(
   const expectedDays = days.filter((d) => d.inPresence).length;
   const base = { weekKey: column.key, totalDays, expectedDays, days };
 
-  if (column.timing !== 'past') {
-    return { ...base, state: column.timing, incomplete: false, unsubmitted: false };
+  if (column.timing === 'current') {
+    return { ...base, state: 'current', incomplete: false, unsubmitted: false };
+  }
+  if (column.timing === 'future') {
+    // Semaine à venir : anomalie seulement si des jours y sont déjà planifiés mais pas tous
+    const incomplete = totalDays > 0 && totalDays < expectedDays - INCOMPLETE_TOLERANCE;
+    return { ...base, state: incomplete ? 'anomaly' : 'future', incomplete, unsubmitted: false };
   }
   if (expectedDays === 0) {
     return { ...base, state: 'absent', incomplete: false, unsubmitted: false };

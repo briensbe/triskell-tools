@@ -5,7 +5,8 @@ export const PRESUMED_DEPARTURE_WEEKS = 4;
 
 /**
  * Évaluation d'une semaine : `ok`/`anomaly` pour une semaine passée, `absent` si elle est
- * entièrement hors de la fenêtre de présence, sinon `current` ou `future`.
+ * entièrement hors de la fenêtre de présence, sinon `current` ou `future`
+ * (une semaine `future` avec des saisies partielles est une `anomaly` incomplète).
  */
 export type AnomalyWeekState = 'ok' | 'anomaly' | 'absent' | 'current' | 'future';
 

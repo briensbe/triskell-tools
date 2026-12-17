@@ -102,11 +102,11 @@ describe('buildTimesheetAnomalies', () => {
     expect(s47.days[2]).toMatchObject({ statuses: ['Changed'], hasUnsubmitted: true });
   });
 
-  it('ne porte aucune anomalie sur la semaine en cours ni sur les semaines futures', () => {
+  it('ne porte aucune anomalie sur la semaine en cours ni sur une semaine future complète ou vide', () => {
     const entries = [
       ...days({}, FULL_WEEKS.slice(0, 5)),
       ...days({ statutFeuilleTemps: 'Booked' }, ['20261207']), // S50 en cours
-      ...days({ statutFeuilleTemps: 'Booked' }, ['20261214']), // S51 future
+      ...days({ statutFeuilleTemps: 'Booked' }, ['20261214', '20261215', '20261216', '20261217', '20261218']), // S51 future complète
     ];
     const res = buildTimesheetAnomalies(entries, BASE);
     const row = cells(res, 'Alice MARTIN');
@@ -115,6 +115,18 @@ describe('buildTimesheetAnomalies', () => {
 
     expect(s50).toMatchObject({ state: 'current', incomplete: false, unsubmitted: false, totalDays: 1 });
     expect(s51).toMatchObject({ state: 'future', incomplete: false, unsubmitted: false });
+  });
+
+  it('signale une semaine future partiellement saisie comme incomplète, sans la marquer non soumise', () => {
+    const entries = [
+      ...days({}, FULL_WEEKS.slice(0, 5)),
+      ...days({ statutFeuilleTemps: 'Booked' }, ['20261214']), // S51 future : 1 jour sur 5
+    ];
+    const res = buildTimesheetAnomalies(entries, BASE);
+    const s51 = cells(res, 'Alice MARTIN')[5];
+
+    expect(s51).toMatchObject({ state: 'anomaly', incomplete: true, unsubmitted: false, totalDays: 1, expectedDays: 5 });
+    expect(s51.days[1]).toMatchObject({ totalDays: 0, inPresence: true });
   });
 
   it('évalue la semaine dès le samedi une fois le vendredi passé', () => {
@@ -214,7 +226,7 @@ describe('buildTimesheetAnomalies', () => {
     const row = buildTimesheetAnomalies(entries, BASE).rows[0];
 
     expect(row.presumedDeparture).toBeNull();
-    expect(row.anomalyWeeksCount).toBe(4);
+    expect(row.anomalyWeeksCount).toBe(5); // 4 semaines passées + S51 future partielle
   });
 
   it('considère une fin de mission partie juste après sa dernière saisie', () => {

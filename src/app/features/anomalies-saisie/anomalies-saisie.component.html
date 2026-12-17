@@ -121,6 +121,9 @@
               @for (week of result().weeks; track week.key) {
                 <th class="num" [title]="week.label">
                   S{{ week.week }}
+                  @if (week.timing === 'current') {
+                    <span class="week-now">En cours</span>
+                  }
                   <span class="week-dates">{{ weekRangeLabel(week.mondayTri, week.fridayTri) }}</span>
                 </th>
               }
@@ -169,10 +172,20 @@
                         <span class="cell-muted">Hors présence</span>
                       }
                       @case ('current') {
-                        <span class="cell-muted">En cours · {{ formatDays(cell.totalDays) || '0' }} j</span>
+                        @if (cell.totalDays > 0 && cell.totalDays >= cell.expectedDays) {
+                          <span class="cell-ok">✓ {{ formatDays(cell.totalDays) }}{{ cell.expectedDays !== 5 ? ' / ' + cell.expectedDays : '' }}</span>
+                        } @else if (cell.totalDays > 0) {
+                          <span class="cell-muted">{{ formatDays(cell.totalDays) }} j</span>
+                        } @else {
+                          <span class="cell-muted">—</span>
+                        }
                       }
                       @default {
-                        <span class="cell-muted">Ignorée</span>
+                        @if (cell.totalDays > 0) {
+                          <span class="cell-ok">✓ {{ formatDays(cell.totalDays) }}{{ cell.expectedDays !== 5 ? ' / ' + cell.expectedDays : '' }}</span>
+                        } @else {
+                          <span class="cell-muted">—</span>
+                        }
                       }
                     }
                   </td>

@@ -93,10 +93,15 @@
   background: var(--color-warning-bg);
 }
 
-.week-current,
-.week-future,
 .week-absent {
   background: var(--color-surface-alt);
+}
+
+.week-now {
+  margin-left: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-primary);
 }
 
 .badge-departure {
