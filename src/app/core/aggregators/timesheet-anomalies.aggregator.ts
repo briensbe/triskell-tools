@@ -84,19 +84,25 @@ function buildColumns(options: TimesheetAnomaliesOptions): AnomalyWeekColumn[] {
 function buildCell(
   column: AnomalyWeekColumn,
   acc: WeekAccumulator | undefined,
-  presence: PresenceWindow
+  presence: PresenceWindow,
+  loadedYears: ReadonlySet<number>
 ): ResourceWeekCell {
   const monday = parseTri(column.mondayTri)!;
   const days: AnomalyDayDetail[] = [];
   for (let i = 0; i < 5; i++) {
     const tri = formatTri(addDays(monday, i));
     const day = acc?.days.get(tri);
+    const outOfExport = !loadedYears.has(Number(tri.slice(0, 4)));
     days.push({
       tri,
       totalDays: day ? roundDays(day.total) : 0,
       statuses: day ? [...day.statuses].sort() : [],
       hasUnsubmitted: day?.unsubmitted ?? false,
-      inPresence: tri >= presence.startTri && (presence.endTri === null || tri <= presence.endTri),
+      inPresence:
+        !outOfExport &&
+        tri >= presence.startTri &&
+        (presence.endTri === null || tri <= presence.endTri),
+      outOfExport,
     });
   }
 
@@ -177,7 +183,10 @@ export function buildTimesheetAnomalies(
   }
 
   const resources = new Map<string, ResourceAccumulator>();
-
+  const loadedYears = new Set<number>();
+  for (const entry of entries) {
+    if (entry.tri.length === 8) loadedYears.add(Number(entry.tri.slice(0, 4)));
+  }
   for (const entry of entries) {
     const date = parseTri(entry.tri);
     if (!date) continue;
@@ -236,7 +245,7 @@ export function buildTimesheetAnomalies(
   const rows: ResourceAnomalyWeeksRow[] = population.map((resource) => {
     const presence = buildPresence(resource, lastPastWeek);
     const cells = weeks.map((column) =>
-      buildCell(column, resource.weeks.get(column.key), presence.window)
+      buildCell(column, resource.weeks.get(column.key), presence.window, loadedYears)
     );
     return {
       id: resource.id,

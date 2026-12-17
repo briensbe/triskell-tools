@@ -133,6 +133,20 @@ describe('buildTimesheetAnomalies', () => {
     expect(s52).toMatchObject({ state: 'anomaly', incomplete: false, unsubmitted: true });
   });
 
+  it("exclut des jours attendus les jours d'une année absente des données (S53 2026)", () => {
+    const entries = days({}, ['20261228', '20261229', '20261230', '20261231']);
+    const res = buildTimesheetAnomalies(entries, {
+      ...BASE,
+      startWeek: { year: 2026, week: 53 },
+      endWeek: { year: 2026, week: 53 },
+      today: localNoon(2027, 1, 13),
+    });
+    const s53 = cells(res, 'Alice MARTIN')[0];
+
+    expect(s53).toMatchObject({ state: 'ok', totalDays: 4, expectedDays: 4, incomplete: false });
+    expect(s53.days[4]).toMatchObject({ tri: '20270101', outOfExport: true, inPresence: false });
+  });
+
   it('évalue la semaine dès le samedi une fois le vendredi passé', () => {
     const entries = [
       ...days({}, FULL_WEEKS.slice(0, 5)),

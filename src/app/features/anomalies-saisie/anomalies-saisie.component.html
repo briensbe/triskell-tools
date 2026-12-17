@@ -237,7 +237,9 @@
                                     [class.day-missing]="day.inPresence && day.totalDays === 0"
                                     [class.day-unsubmitted]="day.hasUnsubmitted"
                                   >
-                                    @if (!day.inPresence && day.totalDays === 0) {
+                                    @if (day.outOfExport) {
+                                      Hors export ({{ day.tri.slice(0, 4) }})
+                                    } @else if (!day.inPresence && day.totalDays === 0) {
                                       Hors présence
                                     } @else if (day.totalDays === 0) {
                                       Aucune saisie

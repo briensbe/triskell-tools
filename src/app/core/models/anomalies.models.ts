@@ -29,6 +29,8 @@ export interface AnomalyDayDetail {
   statuses: string[];
   hasUnsubmitted: boolean;
   inPresence: boolean;
+  /** Jour d'une année civile absente des données chargées : exclu des jours attendus. */
+  outOfExport?: boolean;
 }
 
 export interface ResourceWeekCell {
